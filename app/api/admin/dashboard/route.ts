@@ -36,15 +36,22 @@ export async function GET(req: Request) {
           status_akun: status,
           id_kelas: m.id_kelas,
           nama_kelas: kelasCocok.get(m.id_kelas)?.nama_kelas ?? m.id_kelas,
+          tingkat: kelasCocok.get(m.id_kelas)?.tingkat ?? "",
         },
       ];
     });
 
   const idSiswaAktif = new Set(siswaTerfilter.filter((s) => s.status_akun === "aktif").map((s) => s.id_akun));
   const idSiswaSemua = new Set(siswaTerfilter.map((s) => s.id_akun));
+  const tingkatTerfilter = new Set([...kelasCocok.values()].map((k) => k.tingkat).filter(Boolean));
 
-  const topikAktif = topik.filter((t) => t.status === "aktif").sort((x, y) => Number(x.urutan) - Number(y.urutan));
-  const pretestTerfilter = sesi.filter((s) => s.jenis === "pretest" && idSiswaSemua.has(s.id_akun));
+  const topikAktif = topik
+    .filter((t) => t.status === "aktif" && (!tingkatTerfilter.size || tingkatTerfilter.has(t.tingkat)))
+    .sort((x, y) => Number(x.urutan) - Number(y.urutan));
+  const idTopikAktif = new Set(topikAktif.map((t) => t.id_topik));
+  const pretestTerfilter = sesi.filter(
+    (s) => s.jenis === "pretest" && idSiswaSemua.has(s.id_akun) && idTopikAktif.has(s.id_topik),
+  );
 
   const rataRataPerTopik = topikAktif.map((t) => {
     const daftar = pretestTerfilter.filter((s) => s.id_topik === t.id_topik);
@@ -53,6 +60,7 @@ export async function GET(req: Request) {
       id_topik: t.id_topik,
       nama_topik: t.nama_topik,
       id_mapel: t.id_mapel,
+      tingkat: t.tingkat,
       rata_rata: rata,
       jumlah_sesi: daftar.length,
     };
@@ -77,6 +85,7 @@ export async function GET(req: Request) {
     if (s.status_akun !== "aktif") continue;
     const sesiku = sesi.filter((x) => x.id_akun === s.id_akun);
     for (const t of topikAktif) {
+      if (t.tingkat && s.tingkat && t.tingkat !== s.tingkat) continue;
       const st = statusTopik(sesiku, t.id_topik, a);
       if (st.perluBantuan) {
         perluBantuan.push({

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { acak, angka, cekKunci, paketUntuk, statusTopik } from "@/lib/aturan";
+import { acak, angka, anggotaSiswa, cekKunci, statusTopik, teksPengaturan } from "@/lib/aturan";
 import { buatToken, pengguna, tolak } from "@/lib/masuk";
 import { baca, type Baris } from "@/lib/sheets";
 import { dipakai, untukTampil } from "@/lib/soal";
@@ -9,7 +9,9 @@ export async function POST(req: Request) {
   const p = await pengguna();
   if (!p) return tolak("Silakan masuk dulu.", 401);
   const { jenis, id_topik, id_submateri = "" } = await req.json();
-  const [atur, akun, topik, submateri, soal, sesi] = await baca("PENGATURAN", "AKUN", "TOPIK", "SUBMATERI", "SOAL", "SESI");
+  const [atur, akun, anggota, kelas, topik, submateri, soal, sesi] = await baca(
+    "PENGATURAN", "AKUN", "ANGGOTA", "KELAS", "TOPIK", "SUBMATERI", "SOAL", "SESI",
+  );
   const aAkun = akun.find((x) => x.id_akun === p.id_akun);
   if (!aAkun || (aAkun.status_akun || (aAkun.aktif === "tidak" ? "nonaktif" : "aktif")) === "nonaktif") {
     return tolak("Akses akun Anda telah dihentikan.", 403);
@@ -17,9 +19,12 @@ export async function POST(req: Request) {
   const isAlumni = (aAkun.status_akun || p.status_akun) === "lulus";
   if (isAlumni && jenis !== "latihan") return tolak("Mode alumni hanya dapat mengerjakan latihan mandiri.", 403);
   const a = angka(atur);
+  const info = anggotaSiswa(p.id_akun, anggota, kelas, teksPengaturan(atur, "tahun_ajaran_aktif"));
+  const tingkatSiswa = info.kelas?.tingkat ?? "";
+  const topikSesuai = topik.filter((t) => t.tingkat === tingkatSiswa);
   const milikku = sesi.filter((s) => s.id_akun === p.id_akun);
 
-  const { ini, menunggu } = cekKunci(topik, milikku, id_topik, a);
+  const { ini, menunggu } = cekKunci(topikSesuai, milikku, id_topik, a);
   if (!ini) return tolak("Topik tidak ditemukan.", 404);
   if (menunggu) return tolak(`Lulus pre-test ${menunggu} dulu.`, 403);
 

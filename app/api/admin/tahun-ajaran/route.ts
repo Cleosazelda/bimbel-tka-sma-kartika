@@ -55,13 +55,16 @@ export async function POST(req: Request) {
 
     if (item.aksi === "naik") {
       const namaTujuan = (item.nama_kelas_tujuan ?? "").trim();
-      const tingkatTujuan = (item.tingkat_tujuan ?? "").trim();
+      const tingkatTujuan = (item.tingkat_tujuan ?? "").trim().toUpperCase();
       if (!namaTujuan || !tingkatTujuan) {
         return tolak(`Nama kelas dan tingkat tujuan wajib diisi untuk kelas ${item.id_kelas_asal}.`);
       }
 
       let target = kelasCache.find(
-        (k) => k.nama_kelas.toLowerCase() === namaTujuan.toLowerCase() && k.tahun_ajaran === taTujuan,
+        (k) =>
+          k.nama_kelas.toLowerCase() === namaTujuan.toLowerCase() &&
+          k.tingkat.toUpperCase() === tingkatTujuan &&
+          k.tahun_ajaran === taTujuan,
       );
       if (!target) {
         const id_kelas = `KLS${String(++kelasAkhir).padStart(2, "0")}`;

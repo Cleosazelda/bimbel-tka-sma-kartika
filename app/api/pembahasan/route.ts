@@ -1,4 +1,4 @@
-import { angka, statusTopik } from "@/lib/aturan";
+import { angka, anggotaSiswa, statusTopik, teksPengaturan } from "@/lib/aturan";
 import { pengguna, tolak } from "@/lib/masuk";
 import { baca } from "@/lib/sheets";
 import { untukTampil } from "@/lib/soal";
@@ -8,7 +8,15 @@ export async function GET(req: Request) {
   const p = await pengguna();
   if (!p) return tolak("Silakan masuk dulu.", 401);
   const idTopik = new URL(req.url).searchParams.get("topik") ?? "";
-  const [atur, sesi, jawaban, soal] = await baca("PENGATURAN", "SESI", "JAWABAN", "SOAL");
+  const [atur, anggota, kelas, topik, sesi, jawaban, soal] = await baca(
+    "PENGATURAN", "ANGGOTA", "KELAS", "TOPIK", "SESI", "JAWABAN", "SOAL",
+  );
+  const info = anggotaSiswa(p.id_akun, anggota, kelas, teksPengaturan(atur, "tahun_ajaran_aktif"));
+  const tingkatSiswa = info.kelas?.tingkat ?? "";
+  const dataTopik = topik.find((t) => t.id_topik === idTopik);
+  if (!dataTopik || dataTopik.tingkat !== tingkatSiswa) {
+    return tolak("Topik tidak ditemukan untuk tingkat kelas Anda.", 404);
+  }
   const milikku = sesi.filter((s) => s.id_akun === p.id_akun);
   const st = statusTopik(milikku, idTopik, angka(atur));
   if (!st.pembahasanTerbuka) return tolak(`Pembahasan terbuka ${st.sisaPercobaan} percobaan lagi, atau begitu kamu lulus.`, 403);

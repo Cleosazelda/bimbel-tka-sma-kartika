@@ -9,7 +9,7 @@ type DataDashboard = {
   jumlahSiswaAktif: number;
   jumlahTotalSiswa: number;
   rataRataKeseluruhan: number | null;
-  rataRataPerTopik: { id_topik: string; nama_topik: string; id_mapel: string; rata_rata: number | null; jumlah_sesi: number }[];
+  rataRataPerTopik: { id_topik: string; nama_topik: string; id_mapel: string; tingkat?: string; rata_rata: number | null; jumlah_sesi: number }[];
   perluBantuan: { id_akun: string; nama: string; nis: string; nama_kelas: string; id_topik: string; nama_topik: string; percobaan: number; nilai_terakhir: number | null }[];
 };
 
@@ -94,6 +94,7 @@ export default function Dashboard({ setPesan }: { setPesan: (p: string) => void 
               <thead>
                 <tr className="border-b-[1.5px] border-tinta text-[15px]">
                   <th className="py-2 font-semibold">Mapel</th>
+                  <th className="font-semibold">Tingkat</th>
                   <th className="font-semibold">Topik</th>
                   <th className="text-right font-semibold">Sesi</th>
                   <th className="text-right font-semibold">Rata-rata</th>
@@ -103,6 +104,7 @@ export default function Dashboard({ setPesan }: { setPesan: (p: string) => void 
                 {data.rataRataPerTopik.map((t) => (
                   <tr key={t.id_topik} className="border-b border-garis">
                     <td className="py-2.5 pr-3 font-semibold">{t.id_mapel}</td>
+                    <td className="pr-3">{t.tingkat ? `Kelas ${t.tingkat}` : "—"}</td>
                     <td className="pr-3">{t.nama_topik}</td>
                     <td className="pr-3 text-right tabular-nums text-lirih">{t.jumlah_sesi}</td>
                     <td className="text-right font-semibold tabular-nums">{t.rata_rata ?? "—"}</td>

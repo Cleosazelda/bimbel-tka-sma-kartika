@@ -10,13 +10,20 @@ export async function POST(req: Request) {
     tahun_ajaran?: string;
   };
   const nama = nama_kelas.trim();
-  const ting = tingkat.trim();
+  const ting = tingkat.trim().toUpperCase();
   const ta = tahun_ajaran.trim();
   if (!nama || !ting || !ta) return tolak("Nama kelas, tingkat, dan tahun ajaran wajib diisi.");
 
   const [kelas] = await baca("KELAS");
-  if (kelas.some((k) => k.nama_kelas.toLowerCase() === nama.toLowerCase() && k.tahun_ajaran === ta)) {
-    return tolak(`Kelas ${nama} (${ta}) sudah ada.`);
+  if (
+    kelas.some(
+      (k) =>
+        k.nama_kelas.toLowerCase() === nama.toLowerCase() &&
+        k.tingkat.toUpperCase() === ting &&
+        k.tahun_ajaran === ta,
+    )
+  ) {
+    return tolak(`Kelas ${nama} (${ting}) tahun ajaran ${ta} sudah ada.`);
   }
   const akhir = Math.max(0, ...kelas.map((k) => Number(k.id_kelas.replace(/\D/g, "")) || 0));
   const id_kelas = `KLS${String(akhir + 1).padStart(2, "0")}`;
@@ -35,14 +42,22 @@ export async function PUT(req: Request) {
     tahun_ajaran?: string;
   };
   const nama = nama_kelas.trim();
-  const ting = tingkat.trim();
+  const ting = tingkat.trim().toUpperCase();
   const ta = tahun_ajaran.trim();
   if (!id_kelas || !nama || !ting || !ta) return tolak("ID kelas, nama kelas, tingkat, dan tahun ajaran wajib diisi.");
 
   const [kelas] = await baca("KELAS");
   if (!kelas.some((k) => k.id_kelas === id_kelas)) return tolak("Kelas tidak ditemukan.", 404);
-  if (kelas.some((k) => k.id_kelas !== id_kelas && k.nama_kelas.toLowerCase() === nama.toLowerCase() && k.tahun_ajaran === ta)) {
-    return tolak(`Kelas ${nama} (${ta}) sudah ada.`);
+  if (
+    kelas.some(
+      (k) =>
+        k.id_kelas !== id_kelas &&
+        k.nama_kelas.toLowerCase() === nama.toLowerCase() &&
+        k.tingkat.toUpperCase() === ting &&
+        k.tahun_ajaran === ta,
+    )
+  ) {
+    return tolak(`Kelas ${nama} (${ting}) tahun ajaran ${ta} sudah ada.`);
   }
 
   await ubah("KELAS", id_kelas, { nama_kelas: nama, tingkat: ting, tahun_ajaran: ta });

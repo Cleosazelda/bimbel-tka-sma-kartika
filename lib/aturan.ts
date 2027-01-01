@@ -94,7 +94,7 @@ export function statusTopik(sesi: Baris[], idTopik: string, atur: Pengaturan, ha
 export function cekKunci(topik: Baris[], sesiku: Baris[], idTopik: string, atur: Pengaturan) {
   const ini = topik.find((t) => t.id_topik === idTopik && t.status === "aktif");
   const sebelum = topik
-    .filter((t) => ini && t.id_mapel === ini.id_mapel && t.status === "aktif" && Number(t.urutan) < Number(ini.urutan))
+    .filter((t) => ini && t.id_mapel === ini.id_mapel && (!ini.tingkat || t.tingkat === ini.tingkat) && t.status === "aktif" && Number(t.urutan) < Number(ini.urutan))
     .sort((x, y) => Number(y.urutan) - Number(x.urutan))[0];
   return { ini, menunggu: sebelum && !statusTopik(sesiku, sebelum.id_topik, atur).lulus ? sebelum.nama_topik : "" };
 }

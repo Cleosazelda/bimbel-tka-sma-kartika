@@ -72,7 +72,7 @@ export default function Admin({ contoh, mapel, malam, gantiTema, keluar }: Props
         : !isi ? <p className="p-6">Memuat…</p>
         : bagian === "siswa" ? <Siswa {...umum} />
         : layar.n === "daftar" ? <DaftarTopik {...umum} mapel={mapel} idMapel={idMapel} setIdMapel={setIdMapel} buka={buka} />
-        : layar.n === "topik" ? <FormTopik key={layar.id ?? "baru"} {...umum} id={layar.id} langkahAwal={layar.langkah} idMapel={idMapel} buka={buka} ganti={ganti} />
+        : layar.n === "topik" ? <FormTopik key={layar.id ?? "baru"} {...umum} id={layar.id} langkahAwal={layar.langkah} tingkatAwal={layar.tingkat} idMapel={idMapel} buka={buka} ganti={ganti} />
         : layar.n === "soal" ? <DaftarSoal {...umum} wadah={layar.wadah} buka={buka} />
         : layar.n === "tulis" ? <FormSoal key={layar.soal?.id_soal ?? "baru"} {...umum} wadah={layar.wadah} lama={layar.soal} pemeriksa={pemeriksa} setPemeriksa={setPemeriksa} />
         : <TempelSoal {...umum} wadah={layar.wadah} pemeriksa={pemeriksa} setPemeriksa={setPemeriksa} />}

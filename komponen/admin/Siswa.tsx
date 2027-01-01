@@ -261,15 +261,6 @@ export default function Siswa({ isi, muat, setPesan }: Umum) {
             </select>
           </label>
           <div className="flex flex-wrap gap-2.5">
-            {siswa.length > 0 && (
-              <button
-                type="button"
-                className="tombol !min-h-10"
-                onClick={() => setBukaNilaiKelas(true)}
-              >
-                Lihat nilai kelas
-              </button>
-            )}
             <button
               type="button"
               className="tombol !min-h-10"
@@ -297,7 +288,8 @@ export default function Siswa({ isi, muat, setPesan }: Umum) {
               className={`min-h-11 px-4 font-semibold whitespace-nowrap ${k.id_kelas === kelas ? "bg-tinta text-kertas" : "hover:bg-isian"}`}
             >
               {k.nama_kelas || k.id_kelas}
-              {tahunFilter === "semua" && k.tahun_ajaran ? <span className="ml-1.5 text-[13px] opacity-75">({k.tahun_ajaran})</span> : null}
+              {k.tingkat ? ` (${k.tingkat})` : ""}
+              {tahunFilter === "semua" && k.tahun_ajaran ? <span className="ml-1.5 text-[13px] opacity-75">· {k.tahun_ajaran}</span> : null}
             </button>
           ))}
         </nav>
@@ -306,7 +298,10 @@ export default function Siswa({ isi, muat, setPesan }: Umum) {
       {kAktif && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-md border-[1.5px] border-tinta bg-isian/30 px-5 py-4">
           <div>
-            <p className="judul-kecil text-[22px]">{kAktif.nama_kelas}</p>
+            <p className="judul-kecil text-[22px]">
+              {kAktif.nama_kelas}
+              {kAktif.tingkat ? ` (${kAktif.tingkat})` : ""}
+            </p>
             <p className="text-[14px] text-lirih">
               Tingkat {kAktif.tingkat || "—"} · Tahun ajaran {kAktif.tahun_ajaran || "—"} · {siswa.length} siswa
             </p>
@@ -1047,7 +1042,14 @@ export default function Siswa({ isi, muat, setPesan }: Umum) {
       )}
 
       {nilaiSiswaId && <ModalNilaiSiswa idAkun={nilaiSiswaId} onTutup={() => setNilaiSiswaId(null)} />}
-      {bukaNilaiKelas && kAktif && <ModalNilaiKelas idKelas={kAktif.id_kelas} namaKelas={kAktif.nama_kelas} onTutup={() => setBukaNilaiKelas(false)} />}
+      {bukaNilaiKelas && kAktif && (
+        <ModalNilaiKelas
+          idKelas={kAktif.id_kelas}
+          namaKelas={`${kAktif.nama_kelas}${kAktif.tingkat ? ` (${kAktif.tingkat})` : ""}`}
+          mapelList={isi.mapel}
+          onTutup={() => setBukaNilaiKelas(false)}
+        />
+      )}
     </section>
   );
 }
@@ -1171,13 +1173,29 @@ type DataNilaiKelas = {
   }[];
 };
 
-function ModalNilaiKelas({ idKelas, namaKelas, onTutup }: { idKelas: string; namaKelas: string; onTutup: () => void }) {
+function ModalNilaiKelas({
+  idKelas,
+  namaKelas,
+  mapelList,
+  onTutup,
+}: {
+  idKelas: string;
+  namaKelas: string;
+  mapelList: { id_mapel?: string; nama_mapel?: string }[];
+  onTutup: () => void;
+}) {
   const [data, setData] = useState<DataNilaiKelas | null>(null);
   const [galat, setGalat] = useState("");
+  const [filterMapel, setFilterMapel] = useState("semua");
 
   useEffect(() => {
     panggil<DataNilaiKelas>(`admin/nilai?id_kelas=${encodeURIComponent(idKelas)}`).then(setData, (e) => setGalat((e as Error).message));
   }, [idKelas]);
+
+  const mapelAda = data ? [...new Set(data.topik.map((t) => t.id_mapel))] : [];
+  const labelMapel = (id: string) => mapelList.find((m) => m.id_mapel === id)?.nama_mapel ?? id;
+  const topikTampil = data ? data.topik.filter((t) => filterMapel === "semua" || t.id_mapel === filterMapel) : [];
+  const idTopikTampil = new Set(topikTampil.map((t) => t.id_topik));
 
   return (
     <div
@@ -1207,41 +1225,63 @@ function ModalNilaiKelas({ idKelas, namaKelas, onTutup }: { idKelas: string; nam
           <p role="alert" className="bg-stabilo px-4 py-2 font-semibold">{galat}</p>
         ) : !data ? (
           <p className="py-4 text-lirih">Memuat rekap nilai…</p>
+        ) : !data.topik.length ? (
+          <p className="py-4 text-lirih">Belum ada topik aktif untuk tingkat kelas ini.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[14px]">
-              <thead>
-                <tr className="border-b-[1.5px] border-tinta">
-                  <th className="w-10 py-2 font-semibold">No.</th>
-                  <th className="font-semibold">Nama</th>
-                  {data.topik.map((t) => (
-                    <th key={t.id_topik} className="min-w-28 px-2 text-right font-semibold">
-                      <span className="block text-[12px] text-lirih">{t.id_mapel}</span>
-                      {t.nama_topik}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.rekap.map((r) => (
-                  <tr key={r.id_akun} className="border-b border-garis">
-                    <td className="py-2.5 tabular-nums">{r.no_absen}</td>
-                    <td className="pr-3 font-semibold">{r.nama}</td>
-                    {r.nilaiPerTopik.map((n) => (
-                      <td key={n.id_topik} className="px-2 text-right tabular-nums">
-                        {n.nilai === null ? (
-                          <span className="text-lirih">—</span>
-                        ) : (
-                          <span className={`inline-block rounded px-2 py-0.5 font-semibold ${n.lulus ? "border border-tinta" : n.perluBantuan ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300" : "bg-stabilo"}`}>
-                            {n.nilai}
-                          </span>
-                        )}
-                      </td>
+          <div className="space-y-4">
+            {mapelAda.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="mr-1 text-[14px] font-semibold text-lirih">Mapel:</span>
+                {["semua", ...mapelAda].map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setFilterMapel(id)}
+                    className={`min-h-9 rounded-md border-[1.5px] px-3 text-[14px] font-semibold ${filterMapel === id ? "border-tinta bg-tinta text-kertas" : "border-garis hover:border-tinta"}`}
+                  >
+                    {id === "semua" ? "Semua" : labelMapel(id)}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[14px]">
+                <thead>
+                  <tr className="border-b-[1.5px] border-tinta">
+                    <th className="sticky left-0 z-10 min-w-10 bg-kertas py-2 pr-2 font-semibold">No.</th>
+                    <th className="sticky left-10 z-10 min-w-40 bg-kertas py-2 pr-3 font-semibold shadow-[1px_0_0_0_var(--garis)]">Nama</th>
+                    {topikTampil.map((t) => (
+                      <th key={t.id_topik} className="min-w-28 px-2 text-right font-semibold">
+                        <span className="block text-[12px] text-lirih">{t.id_mapel}</span>
+                        {t.nama_topik}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.rekap.map((r) => (
+                    <tr key={r.id_akun} className="border-b border-garis">
+                      <td className="sticky left-0 z-10 bg-kertas py-2.5 pr-2 tabular-nums">{r.no_absen}</td>
+                      <td className="sticky left-10 z-10 bg-kertas py-2.5 pr-3 font-semibold shadow-[1px_0_0_0_var(--garis)]">{r.nama}</td>
+                      {r.nilaiPerTopik
+                        .filter((n) => idTopikTampil.has(n.id_topik))
+                        .map((n) => (
+                          <td key={n.id_topik} className="px-2 text-right tabular-nums">
+                            {n.nilai === null ? (
+                              <span className="text-lirih">—</span>
+                            ) : (
+                              <span className={`inline-block rounded px-2 py-0.5 font-semibold ${n.lulus ? "border border-tinta" : n.perluBantuan ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300" : "bg-stabilo"}`}>
+                                {n.nilai}
+                              </span>
+                            )}
+                          </td>
+                        ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>

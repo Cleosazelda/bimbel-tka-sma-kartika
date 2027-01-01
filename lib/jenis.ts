@@ -1,9 +1,10 @@
 // Bentuk data yang dikirim server ke layar.
 import type { SoalTampil } from "./soal";
 
+export type Tingkat = "X" | "XI" | "XII";
 export type Sub = { id: string; nama: string; adaEbook: boolean; adaVideo: boolean; dibaca: boolean; ditonton: boolean; latihan: number | null; dipelajariLagi: boolean };
 export type Topik = {
-  id: string; nama: string; terkunci: boolean; lulus: boolean; percobaan: number; nilaiTerakhir: number | null;
+  id: string; nama: string; tingkat: Tingkat; terkunci: boolean; lulus: boolean; percobaan: number; nilaiTerakhir: number | null;
   pembahasanTerbuka: boolean; sisaPercobaan: number; perluBantuan: boolean; memudar: boolean; lemah: string; submateri: Sub[];
 };
 export type JenisSesi = "latihan" | "pretest" | "tebalkan";

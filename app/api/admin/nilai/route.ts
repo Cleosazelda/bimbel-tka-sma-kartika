@@ -67,7 +67,7 @@ export async function GET(req: Request) {
     .sort((x, y) => Number(x.no_absen) - Number(y.no_absen));
   const akunMap = new Map(akun.filter((x) => x.peran === "siswa").map((x) => [x.id_akun, x]));
 
-  const daftarTopik = topikAktif.filter((t) => t.status === "aktif");
+  const daftarTopik = topikAktif.filter((t) => t.status === "aktif" && (!kls.tingkat || t.tingkat === kls.tingkat));
   const rekap = anggotaKelas.flatMap((m) => {
     const s = akunMap.get(m.id_akun);
     if (!s) return [];

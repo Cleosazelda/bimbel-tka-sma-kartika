@@ -48,6 +48,8 @@
   button:disabled { cursor: default; }
   :focus-visible { outline: 3px solid var(--tinta); outline-offset: 3px; }
   input, textarea, select { font: inherit; color: inherit; }
+  input[type="password"]::-ms-reveal,
+  input[type="password"]::-ms-clear { display: none; }
   h1, h2, h3 { text-wrap: balance; }
   math { font-size: 1.12em; }
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Tingkat } from "@/lib/jenis";
 import { periksaTopik, type Kelengkapan } from "@/lib/kelengkapan";
 import { panggil } from "@/lib/panggil";
 import Ikon from "../Ikon";
@@ -7,12 +8,16 @@ import type { Layar } from "./jenis";
 import KonfirmasiHapus from "./KonfirmasiHapus";
 
 type Props = Umum & { mapel: { id: string; nama: string }[]; idMapel: string; setIdMapel: (id: string) => void; buka: (l: Layar) => void };
+const TINGKAT_LIST: Tingkat[] = ["X", "XI", "XII"];
 
 export default function DaftarTopik({ isi, muat, setPesan, mapel, idMapel, setIdMapel, buka }: Props) {
+  const [filterTingkat, setFilterTingkat] = useState<"semua" | Tingkat>("semua");
   const [terpilih, setTerpilih] = useState<Set<string>>(new Set());
   const [bukaHapus, setBukaHapus] = useState(false);
 
-  const topik = isi.topik.filter((t) => t.id_mapel === idMapel).sort((a, b) => Number(a.urutan) - Number(b.urutan));
+  const topik = isi.topik
+    .filter((t) => t.id_mapel === idMapel && (filterTingkat === "semua" || t.tingkat === filterTingkat))
+    .sort((a, b) => (a.tingkat ?? "").localeCompare(b.tingkat ?? "") || Number(a.urutan) - Number(b.urutan));
   const daftarTerpilih = topik.filter((t) => terpilih.has(t.id_topik));
   const semuaTerpilih = topik.length > 0 && topik.every((t) => terpilih.has(t.id_topik));
   const adaAktif = daftarTerpilih.some((t) => t.status === "aktif");
@@ -38,10 +43,23 @@ export default function DaftarTopik({ isi, muat, setPesan, mapel, idMapel, setId
           <button
             type="button"
             className="tombol mb-1 !min-h-10 !bg-tinta !text-kertas hover:opacity-90"
-            onClick={() => buka({ n: "topik" })}
+            onClick={() => buka({ n: "topik", tingkat: filterTingkat === "semua" ? undefined : filterTingkat })}
           >
             + Tambah topik
           </button>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-[14px] font-semibold text-lirih">Tingkat:</span>
+          {(["semua", ...TINGKAT_LIST] as const).map((tk) => (
+            <button
+              key={tk}
+              type="button"
+              onClick={() => (setFilterTingkat(tk), setTerpilih(new Set()))}
+              className={`min-h-9 rounded-md border-[1.5px] px-3 text-[14px] font-semibold ${filterTingkat === tk ? "border-tinta bg-tinta text-kertas" : "border-garis hover:border-tinta"}`}
+            >
+              {tk === "semua" ? "Semua" : `Kelas ${tk}`}
+            </button>
+          ))}
         </div>
       </Kepala>
 
@@ -80,42 +98,62 @@ export default function DaftarTopik({ isi, muat, setPesan, mapel, idMapel, setId
       )}
 
       {!topik.length && <p className="mb-6 max-w-lg">Belum ada topik. Tambahkan topik pertama, lalu tempel tautan ebook dan video dari teman-temanmu.</p>}
-      <ol className="mb-7">
-        {topik.map((t) => {
-          const k = periksaTopik(isi.submateri.filter((s) => s.id_topik === t.id_topik), isi.soal, isi.atur);
-          return (
-            <li key={t.id_topik} className="flex items-center gap-2 border-b border-garis">
-              <input
-                type="checkbox"
-                className="ml-1 size-4 flex-none accent-tinta"
-                aria-label={`Pilih topik ${t.nama_topik}`}
-                checked={terpilih.has(t.id_topik)}
-                onChange={(e) => {
-                  const next = new Set(terpilih);
-                  if (e.target.checked) next.add(t.id_topik);
-                  else next.delete(t.id_topik);
-                  setTerpilih(next);
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => buka({ n: "topik", id: t.id_topik })}
-                className="grid flex-1 grid-cols-[2.6rem_1fr_auto] items-center gap-x-3 gap-y-3 py-4 text-left hover:bg-isian md:grid-cols-[4rem_1fr_auto_auto] md:gap-x-6 md:pr-3"
-              >
-                <span className="judul pl-1 text-[36px] tabular-nums md:text-[48px]">{t.urutan}</span>
-                <span className="leading-tight">
-                  <span className="judul-kecil block text-[19px] md:text-[22px]">{t.nama_topik}</span>
-                  <span className={`mt-1 inline-block text-[15px] ${t.status === "aktif" ? "" : "bg-stabilo px-2"}`}>
-                    {t.status === "aktif" ? "Tampil ke siswa" : "Draf, belum tampil"}
-                  </span>
-                </span>
-                <span className="col-span-2 col-start-2 md:col-span-1 md:col-start-auto"><Isian k={k} target={isi.atur} /></span>
-                <Ikon nama="kanan" className="col-start-3 row-start-1 md:col-start-4" />
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+      {(filterTingkat === "semua" ? [...TINGKAT_LIST, ""] : [filterTingkat]).map((tk) => {
+        const grup = topik.filter((t) => (tk === "" ? !TINGKAT_LIST.includes(t.tingkat as Tingkat) : t.tingkat === tk));
+        if (!grup.length) return null;
+        return (
+          <div key={tk || "lainnya"} className="mb-7">
+            {filterTingkat === "semua" && (
+              <h2 className="judul-kecil mb-1 border-b-[1.5px] border-tinta pb-1.5 text-[18px]">
+                {tk ? `Kelas ${tk}` : "Belum ada tingkat"}
+              </h2>
+            )}
+            <ol>
+              {grup.map((t) => {
+                const k = periksaTopik(isi.submateri.filter((s) => s.id_topik === t.id_topik), isi.soal, isi.atur);
+                return (
+                  <li key={t.id_topik} className="flex items-center gap-2 border-b border-garis">
+                    <input
+                      type="checkbox"
+                      className="ml-1 size-4 flex-none accent-tinta"
+                      aria-label={`Pilih topik ${t.nama_topik}`}
+                      checked={terpilih.has(t.id_topik)}
+                      onChange={(e) => {
+                        const next = new Set(terpilih);
+                        if (e.target.checked) next.add(t.id_topik);
+                        else next.delete(t.id_topik);
+                        setTerpilih(next);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => buka({ n: "topik", id: t.id_topik })}
+                      className="grid flex-1 grid-cols-[2.6rem_1fr_auto] items-center gap-x-3 gap-y-3 py-4 text-left hover:bg-isian md:grid-cols-[4rem_1fr_auto_auto] md:gap-x-6 md:pr-3"
+                    >
+                      <span className="judul pl-1 text-[36px] tabular-nums md:text-[48px]">{t.urutan}</span>
+                      <span className="leading-tight">
+                        <span className="judul-kecil block text-[19px] md:text-[22px]">{t.nama_topik}</span>
+                        <span className="mt-1 flex flex-wrap items-center gap-2 text-[14px]">
+                          {t.tingkat && (
+                            <span className="inline-block rounded border border-tinta px-2 py-0.5 text-[13px] font-semibold">
+                              Kelas {t.tingkat}
+                            </span>
+                          )}
+                          <span className={`inline-block ${t.status === "aktif" ? "text-lirih" : "bg-stabilo px-2"}`}>
+                            {t.status === "aktif" ? "Tampil ke siswa" : "Draf, belum tampil"}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="col-span-2 col-start-2 md:col-span-1 md:col-start-auto"><Isian k={k} target={isi.atur} /></span>
+                      <Ikon nama="kanan" className="col-start-3 row-start-1 md:col-start-4" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        );
+      })}
 
       {bukaHapus && daftarTerpilih.length > 0 && (
         <KonfirmasiHapus

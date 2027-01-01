@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { Tingkat } from "@/lib/jenis";
 import { periksaTopik } from "@/lib/kelengkapan";
 import { panggil } from "@/lib/panggil";
 import { siapkanTautan } from "@/lib/tautan";
@@ -11,14 +12,18 @@ import KonfirmasiHapus from "./KonfirmasiHapus";
 type Sub = { id_submateri?: string; nama: string; link_ebook: string; link_video: string };
 const KOSONG: Sub = { nama: "", link_ebook: "", link_video: "" };
 const KET = { drive: "Tampil di dalam aplikasi", youtube: "Diputar di dalam aplikasi", canva: "Tampil di dalam aplikasi", lain: "Dibuka di tab baru" };
+const TINGKAT_LIST: Tingkat[] = ["X", "XI", "XII"];
 
-type Props = Umum & { id?: string; langkahAwal?: 1 | 2; idMapel: string; buka: (l: Layar) => void; ganti: (l: Layar) => void };
+type Props = Umum & { id?: string; langkahAwal?: 1 | 2; tingkatAwal?: Tingkat; idMapel: string; buka: (l: Layar) => void; ganti: (l: Layar) => void };
 
-export default function FormTopik({ isi, muat, tutup, pasangJaga, setPesan, id, langkahAwal = 1, idMapel, buka, ganti }: Props) {
+export default function FormTopik({ isi, muat, tutup, pasangJaga, setPesan, id, langkahAwal = 1, tingkatAwal, idMapel, buka, ganti }: Props) {
   const t = isi.topik.find((x) => x.id_topik === id);
   const tersimpan = isi.submateri.filter((s) => s.id_topik === id);
   const [langkah, setLangkah] = useState<1 | 2>(langkahAwal);
   const [nama, setNama] = useState(t?.nama_topik ?? "");
+  const [tingkat, setTingkat] = useState<"" | Tingkat>(
+    t?.tingkat && TINGKAT_LIST.includes(t.tingkat as Tingkat) ? (t.tingkat as Tingkat) : (tingkatAwal ?? ""),
+  );
   const [sub, setSub] = useState<Sub[]>(
     tersimpan.length
       ? tersimpan.map((s) => ({ id_submateri: s.id_submateri, nama: s.nama_submateri, link_ebook: s.link_ebook, link_video: s.link_video }))
@@ -52,6 +57,10 @@ export default function FormTopik({ isi, muat, tutup, pasangJaga, setPesan, id, 
       setGalat("Nama topik wajib diisi.");
       return null;
     }
+    if (!tingkat) {
+      setGalat("Tingkat kelas wajib dipilih (X, XI, atau XII).");
+      return null;
+    }
     const subValid = sub.filter((s) => s.nama.trim());
     if (!subValid.length) {
       setGalat("Minimal satu nama submateri wajib diisi.");
@@ -64,6 +73,7 @@ export default function FormTopik({ isi, muat, tutup, pasangJaga, setPesan, id, 
         id_topik: id,
         id_mapel: t?.id_mapel ?? idMapel,
         nama_topik: nama,
+        tingkat,
         submateri: sub,
       });
       await muat();
@@ -154,15 +164,30 @@ export default function FormTopik({ isi, muat, tutup, pasangJaga, setPesan, id, 
 
       {langkah === 1 && (
         <>
-          <label className="mb-8 block max-w-2xl font-semibold">
-            Nama topik <span className="text-red-600 dark:text-red-400">*</span>
-            <input
-              className="isian mt-1 font-normal"
-              value={nama}
-              onChange={(e) => (setNama(e.target.value), setKotor(true), setGalat(""))}
-              placeholder="Contoh: Barisan dan deret"
-            />
-          </label>
+          <div className="mb-8 grid max-w-2xl gap-4 md:grid-cols-[1fr_11rem]">
+            <label className="block font-semibold">
+              Nama topik <span className="text-red-600 dark:text-red-400">*</span>
+              <input
+                className="isian mt-1 font-normal"
+                value={nama}
+                onChange={(e) => (setNama(e.target.value), setKotor(true), setGalat(""))}
+                placeholder="Contoh: Barisan dan deret"
+              />
+            </label>
+            <label className="block font-semibold">
+              Tingkat <span className="text-red-600 dark:text-red-400">*</span>
+              <select
+                className="isian mt-1 font-normal"
+                value={tingkat}
+                onChange={(e) => (setTingkat(e.target.value as "" | Tingkat), setKotor(true), setGalat(""))}
+              >
+                <option value="">Pilih tingkat</option>
+                {TINGKAT_LIST.map((tk) => (
+                  <option key={tk} value={tk}>Kelas {tk}</option>
+                ))}
+              </select>
+            </label>
+          </div>
 
           <h2 className="judul-kecil text-[24px]">Submateri & Latihan</h2>
           <p className="mb-4 text-[16px] text-lirih">
