@@ -21,7 +21,7 @@ const klien = sheets({
 const spreadsheetId = process.env.SHEET_ID;
 
 // Lembar yang jarang berubah disimpan 60 detik supaya tidak membaca Sheets terus-menerus.
-const SIMPAN = ["PENGATURAN", "KELAS", "AKUN", "MAPEL", "TOPIK", "SUBMATERI", "SOAL"];
+const SIMPAN = ["PENGATURAN", "KELAS", "AKUN", "ANGGOTA", "MAPEL", "TOPIK", "SUBMATERI", "SOAL"];
 const simpanan = new Map<string, { sampai: number; isi: Baris[]; kolom: string[] }>();
 
 // Google menolak sementara jika terlalu ramai (kode 429). Coba lagi maksimal 3 kali.
@@ -59,6 +59,12 @@ export async function baca(...lembar: string[]): Promise<Baris[][]> {
     });
   }
   return lembar.map((n) => baru.get(n) ?? simpanan.get(n)!.isi);
+}
+
+/** Mengecek apakah suatu lembar memiliki nama kolom tertentu. */
+export async function punyaKolom(lembar: string, namaKolom: string): Promise<boolean> {
+  if (!simpanan.has(lembar)) await baca(lembar);
+  return simpanan.get(lembar)?.kolom.includes(namaKolom) ?? false;
 }
 
 /** Menambah baris di bawah data terakhir. Urutan kolom mengikuti baris pertama lembar. */
@@ -112,4 +118,61 @@ export async function ubah(lembar: string, id: string, isi: Record<string, strin
       }),
     );
   simpanan.delete(lembar);
+}
+
+const sheetIdCache = new Map<string, number>();
+
+async function ambilSheetId(lembar: string): Promise<number> {
+  if (sheetIdCache.has(lembar)) return sheetIdCache.get(lembar)!;
+  const meta = await ulangi(() => klien.spreadsheets.get({ spreadsheetId, fields: "sheets.properties(sheetId,title)" }));
+  for (const s of meta.data.sheets ?? []) {
+    if (s.properties?.title && s.properties.sheetId != null) {
+      sheetIdCache.set(s.properties.title, s.properties.sheetId);
+    }
+  }
+  const id = sheetIdCache.get(lembar);
+  if (id == null) throw new Error(`Sheet ${lembar} tidak ditemukan.`);
+  return id;
+}
+
+/** Menghapus baris yang memenuhi predikat tertentu dari indeks paling bawah ke paling atas agar nomor baris tidak bergeser. */
+export async function hapusDimana(lembar: string, predikat: (baris: Baris) => boolean) {
+  const semua: unknown[][] = memori
+    ? memori[lembar]
+    : ((
+        await ulangi(() =>
+          klien.spreadsheets.values.get({ spreadsheetId, range: lembar, valueRenderOption: "UNFORMATTED_VALUE" }),
+        )
+      ).data.values ?? []);
+  if (!semua.length) return 0;
+  const kolom = semua[0].map(String);
+  const indeksHapus: number[] = [];
+  for (let i = semua.length - 1; i >= 1; i--) {
+    const b = semua[i];
+    if (!b.some((sel) => sel !== "" && sel != null)) continue;
+    const obj = Object.fromEntries(kolom.map((k, j) => [k, String(b[j] ?? "")]));
+    if (predikat(obj)) indeksHapus.push(i);
+  }
+  if (!indeksHapus.length) return 0;
+
+  if (memori) {
+    for (const i of indeksHapus) memori[lembar].splice(i, 1);
+  } else {
+    const sheetId = await ambilSheetId(lembar);
+    // indeksHapus sudah terurut menurun (dari bawah ke atas)
+    await ulangi(() =>
+      klien.spreadsheets.batchUpdate({
+        spreadsheetId,
+        requestBody: {
+          requests: indeksHapus.map((i) => ({
+            deleteDimension: {
+              range: { sheetId, dimension: "ROWS", startIndex: i, endIndex: i + 1 },
+            },
+          })),
+        },
+      }),
+    );
+  }
+  simpanan.delete(lembar);
+  return indeksHapus.length;
 }

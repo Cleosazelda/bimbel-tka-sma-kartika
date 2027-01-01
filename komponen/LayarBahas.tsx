@@ -29,7 +29,7 @@ export default function LayarBahas({ nama, soal, lulus, onTutup, onUlang }: Prop
           </ol>
         </div>
         <footer className="border-t-[1.5px] border-tinta py-3 pr-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-10">
-          <div className="md:max-w-sm"><button type="button" className="pensil" onClick={lulus ? onTutup : onUlang}>{lulus ? "Kembali ke gunung" : "Coba lagi dengan soal lain"}</button></div>
+          <div className="md:max-w-sm"><button type="button" className="pensil" onClick={lulus ? onTutup : onUlang}>{lulus ? "Kembali ke gunung" : "Coba pre-test lagi"}</button></div>
         </footer>
       </div>
     </section>

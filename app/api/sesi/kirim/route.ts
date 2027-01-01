@@ -13,10 +13,16 @@ export async function POST(req: Request) {
   if (!p || !t || t.id_akun !== p.id_akun) return tolak("Sesi tidak berlaku.", 403);
   if (t.soal.some((id) => !jawaban[id])) return tolak("Masih ada soal yang belum dijawab.");
 
-  const [atur, soal, sesi, lama] = await baca("PENGATURAN", "SOAL", "SESI", "JAWABAN");
+  const [atur, akun, soal, sesi, lama] = await baca("PENGATURAN", "AKUN", "SOAL", "SESI", "JAWABAN");
+  const aAkun = akun.find((x) => x.id_akun === p.id_akun);
+  if (!aAkun || (aAkun.status_akun || (aAkun.aktif === "tidak" ? "nonaktif" : "aktif")) === "nonaktif") {
+    return tolak("Akses akun Anda telah dihentikan.", 403);
+  }
+  const isAlumni = (aAkun.status_akun || p.status_akun) === "lulus";
   const a = angka(atur);
   const dinilai = t.soal.map((id) => {
-    const s = soal.find((x) => x.id_soal === id)!;
+    const s = soal.find((x) => x.id_soal === id);
+    if (!s) return { id_soal: id, id_submateri: "", jawaban: jawaban[id], benar: false };
     return { id_soal: id, id_submateri: s.id_submateri, jawaban: jawaban[id], benar: cocok(jawaban[id], s.kunci, bentukSoal(s)) };
   });
   const jumlah_benar = dinilai.filter((d) => d.benar).length;
@@ -33,13 +39,13 @@ export async function POST(req: Request) {
     submateri_lemah: t.jenis === "pretest" && !lulus ? lemah : "",
   };
   const sudahAda = sesi.some((s) => s.id_sesi === t.id_sesi);
-  if (!sudahAda) {
+  if (!isAlumni && !sudahAda) {
     // JAWABAN ditulis dulu. Baris di SESI menandai bahwa penyimpanan sudah selesai.
     if (!lama.some((j) => j.id_sesi === t.id_sesi)) await tambah("JAWABAN", dinilai.map((d) => ({ id_sesi: t.id_sesi, id_soal: d.id_soal, jawaban: d.jawaban, benar: d.benar ? "ya" : "tidak" })));
     await tambah("SESI", [baris]);
   }
   const semua = sesi.filter((s) => s.id_akun === p.id_akun);
   const teks = Object.fromEntries(Object.entries(baris).map(([k, v]) => [k, String(v)]));
-  const st = statusTopik(sudahAda ? semua : [...semua, teks], t.id_topik, a);
+  const st = statusTopik(isAlumni || sudahAda ? semua : [...semua, teks], t.id_topik, a);
   return Response.json({ nilai, jumlah_benar, jumlah_soal: dinilai.length, lulus, dihitung, rincian, lemah, pembahasanTerbuka: st.pembahasanTerbuka, sisaPercobaan: st.sisaPercobaan });
 }

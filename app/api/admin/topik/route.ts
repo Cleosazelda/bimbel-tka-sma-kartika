@@ -1,5 +1,5 @@
 import { pengguna, tolak } from "@/lib/masuk";
-import { baca, tambah, ubah } from "@/lib/sheets";
+import { baca, hapusDimana, tambah, ubah } from "@/lib/sheets";
 import { siapkanTautan } from "@/lib/tautan";
 
 type Kiriman = {
@@ -33,5 +33,51 @@ export async function POST(req: Request) {
   await tambah("SUBMATERI", baru);
   if (!lama) await tambah("TOPIK", [{ id_topik, id_mapel, urutan, nama_topik: nama_topik.trim(), status: "draf" }]);
   else if (topik.find((t) => t.id_topik === lama)!.nama_topik !== nama_topik.trim()) await ubah("TOPIK", lama, { nama_topik: nama_topik.trim() });
-  return Response.json({ id_topik });
+  const semuaSub = [...punya, ...baru].map((s) => ({ id_submateri: String(s.id_submateri), nama_submateri: String(s.nama_submateri) }));
+  return Response.json({ id_topik, submateri: semuaSub });
+}
+
+/** Mengarsipkan atau menghapus permanen satu atau banyak topik beserta submateri, soal, dan riwayat terkait. */
+export async function DELETE(req: Request) {
+  if (!(await pengguna("admin"))) return tolak("Khusus admin.", 403);
+  const { id_topik = "", id_topiks = [], mode = "permanen", konfirmasi = "" } = (await req.json()) as {
+    id_topik?: string;
+    id_topiks?: string[];
+    mode?: "arsip" | "permanen";
+    konfirmasi?: string;
+  };
+  const daftarId = [...new Set([...(id_topiks ?? []), ...(id_topik ? [id_topik] : [])].filter(Boolean))];
+  if (!daftarId.length) return tolak("Pilih minimal satu topik.");
+
+  const [topik, submateri, sesi] = await baca("TOPIK", "SUBMATERI", "SESI");
+  const targetList = topik.filter((t) => daftarId.includes(t.id_topik));
+  if (!targetList.length) return tolak("Topik tidak ditemukan.", 404);
+  const targetSet = new Set(targetList.map((t) => t.id_topik));
+
+  if (mode === "arsip") {
+    for (const t of targetList) {
+      await ubah("TOPIK", t.id_topik, { status: "arsip" });
+    }
+    return Response.json({ ok: true, mode: "arsip", jumlah: targetList.length });
+  }
+
+  const adaAktif = targetList.some((t) => t.status === "aktif");
+  const sesiTopik = new Set(sesi.filter((s) => targetSet.has(s.id_topik)).map((s) => s.id_sesi));
+  if ((adaAktif || sesiTopik.size > 0) && konfirmasi.trim().toUpperCase() !== "HAPUS") {
+    return tolak(`Topik aktif atau memiliki ${sesiTopik.size} riwayat sesi. Ketik "HAPUS" untuk menghapus permanen.`);
+  }
+
+  const subIds = new Set(submateri.filter((s) => targetSet.has(s.id_topik)).map((s) => s.id_submateri));
+  if (sesiTopik.size > 0) {
+    await hapusDimana("JAWABAN", (j) => sesiTopik.has(j.id_sesi));
+    await hapusDimana("SESI", (s) => targetSet.has(s.id_topik));
+  }
+  if (subIds.size > 0) {
+    await hapusDimana("AKSES", (a) => subIds.has(a.id_submateri));
+    await hapusDimana("SOAL", (s) => subIds.has(s.id_submateri));
+    await hapusDimana("SUBMATERI", (s) => targetSet.has(s.id_topik));
+  }
+  await hapusDimana("TOPIK", (t) => targetSet.has(t.id_topik));
+
+  return Response.json({ ok: true, mode: "permanen", jumlah: targetList.length });
 }

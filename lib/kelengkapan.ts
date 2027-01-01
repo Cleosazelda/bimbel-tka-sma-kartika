@@ -5,7 +5,7 @@ import { dipakai } from "./soal";
 export type Kelengkapan = {
   materi: boolean[]; // per submateri: ada ebook atau video
   latihan: number[]; // per submateri: jumlah soal
-  paket: number[]; // tiga paket pre-test: jumlah soal
+  paket: number[]; // satu paket pre-test: jumlah soal
   kurang: string[];
 };
 
@@ -14,12 +14,15 @@ export function periksaTopik(submateri: Baris[], semua: Baris[], target: { soal_
   const soal = semua.filter((s) => dipakai(s) && id.has(s.id_submateri));
   const materi = submateri.map((s) => !!(s.link_ebook || s.link_video));
   const latihan = submateri.map((s) => soal.filter((x) => x.jenis === "latihan" && x.id_submateri === s.id_submateri).length);
-  const paket = [1, 2, 3].map((p) => soal.filter((x) => x.jenis === "pretest" && Number(x.paket) === p).length);
+  const jumlahPretest = soal.filter((x) => x.jenis === "pretest" && (Number(x.paket) === 1 || !x.paket)).length;
+  const paket = [jumlahPretest];
   const kurang = submateri.flatMap((s, i) => [
-    ...(materi[i] ? [] : [`Tautan ${s.nama_submateri}: belum ada`]),
-    ...(latihan[i] < target.soal_latihan ? [`Latihan ${s.nama_submateri}: ${latihan[i]} dari ${target.soal_latihan}`] : []),
+    ...(materi[i] ? [] : [`Tautan ${s.nama_submateri}: wajib diisi (ebook atau video)`]),
+    ...(latihan[i] < target.soal_latihan ? [`Latihan ${s.nama_submateri}: ${latihan[i]} dari ${target.soal_latihan} soal`] : []),
   ]);
-  paket.forEach((n, i) => n !== target.soal_pretest && kurang.push(`Pre-test paket ${i + 1}: ${n} dari ${target.soal_pretest}`));
-  if (!submateri.length) kurang.push("Belum ada submateri");
+  if (jumlahPretest < target.soal_pretest) {
+    kurang.push(`Pre-test: ${jumlahPretest} dari minimal ${target.soal_pretest} soal`);
+  }
+  if (!submateri.length) kurang.push("Minimal 1 submateri wajib diisi");
   return { materi, latihan, paket, kurang };
 }

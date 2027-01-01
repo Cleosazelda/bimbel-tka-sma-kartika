@@ -13,6 +13,8 @@ const GARIS = {
   malam: "M19 14.5A8 8 0 019.5 5 8 8 0 1019 14.5z",
   luar: "M9 5H5v14h14v-4M13 5h6v6M19 5l-9 9",
   tambah: "M12 5v14M5 12h14",
+  profil: "M12 12a4 4 0 100-8 4 4 0 000 8zM5 20a7 7 0 0114 0",
+  api: "M12 2c.5 3.5-2 5.5-2 8 0 1.5 1 2.5 2 2.5s2-1 2-2.5c0-.9-.3-1.8-.8-2.6 2.3 1.4 3.8 3.9 3.8 6.6a5 5 0 01-10 0c0-3.2 2-6.2 5-12z",
 } as const;
 export type NamaIkon = keyof typeof GARIS;
 

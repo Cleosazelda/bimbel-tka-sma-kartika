@@ -3,11 +3,43 @@ import type { Baris } from "./sheets";
 
 export type Pengaturan = Record<string, number>;
 export const angka = (b: Baris[]): Pengaturan => Object.fromEntries(b.map((x) => [x.kunci, Number(x.nilai)]));
+export const teksPengaturan = (b: Baris[], kunci: string, bawaan = "") => b.find((x) => x.kunci === kunci)?.nilai || bawaan;
+
+/** Mencari keanggotaan siswa di ANGGOTA (selalu abaikan id_kelas/no_absen lama di AKUN). */
+export function anggotaSiswa(idAkun: string, anggota: Baris[], kelas: Baris[], tahunAjaranAktif: string) {
+  const milik = anggota.filter((a) => a.id_akun === idAkun);
+  const kelasAktif = new Map(
+    kelas.filter((k) => !tahunAjaranAktif || k.tahun_ajaran === tahunAjaranAktif).map((k) => [k.id_kelas, k]),
+  );
+  const aktif = milik.find((a) => kelasAktif.has(a.id_kelas));
+  const pilih = aktif ?? milik.at(-1);
+  const kls = pilih ? kelas.find((k) => k.id_kelas === pilih.id_kelas) : undefined;
+  return {
+    aktif,
+    anggota: pilih,
+    kelas: kls,
+    id_kelas: pilih?.id_kelas ?? "",
+    nama_kelas: kls?.nama_kelas || pilih?.id_kelas || "",
+    no_absen: Number(pilih?.no_absen) || 0,
+  };
+}
 
 /** Tanggal menurut WIB, misalnya 2027-01-04. Server Vercel memakai UTC. */
 export const tanggalWIB = (d: Date | string = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(d));
 const tambahHari = (tgl: string, n: number) => new Date(Date.parse(tgl) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Menghitung streak hari belajar berturut-turut (tetap hidup hingga akhir hari ini jika kemarin belajar). */
+export function hitungStreak(hari: Set<string>, hariIni = tanggalWIB()) {
+  let tgl = hari.has(hariIni) ? hariIni : tambahHari(hariIni, -1);
+  if (!hari.has(tgl)) return 0;
+  let n = 0;
+  while (hari.has(tgl)) {
+    n++;
+    tgl = tambahHari(tgl, -1);
+  }
+  return n;
+}
 
 /** Tiga paket digilir menurut nomor absen, supaya teman sebangku tidak mendapat paket yang sama. */
 export const paketUntuk = (noAbsen: number, percobaanKe: number) => ((noAbsen + percobaanKe - 2) % 3) + 1;

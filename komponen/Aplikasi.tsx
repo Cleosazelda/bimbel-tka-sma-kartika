@@ -19,7 +19,7 @@ import { useKembali } from "./useKembali";
 const Admin = dynamic(() => import("./admin/Admin"), { ssr: false });
 
 type Layar =
-  | { n: "memuat" | "awal" | "admin" | "peta" | "kelas" }
+  | { n: "memuat" | "awal" | "admin" | "peta" | "kelas" | "ganti_sandi" | "profil" }
   | ({ n: "materi" } & BukaMateri)
   | { n: "sesi"; awal: Simpanan; nama: string }
   | { n: "hasil"; hasil: Hasil; sesi: Sesi; topik: Topik; hitam: number }
@@ -76,6 +76,7 @@ export default function Aplikasi() {
   const [gulir, setGulir] = useState(0);
   const [pesan, setPesan] = useState("");
   const [tersimpan, setTersimpan] = useState<string | null>(null);
+  const [loncatPretest, setLoncatPretest] = useState<Topik | null>(null);
   const siapa = saya?.saya?.nama ?? "";
 
   // ---------- memuat data ----------
@@ -98,6 +99,7 @@ export default function Aplikasi() {
     if (!s.saya) return setLayar({ n: "awal" });
     scrollTo(0, 0);
     if (s.saya.peran === "admin") return setLayar({ n: "admin" });
+    if (s.saya.wajib_ganti_sandi) return setLayar({ n: "ganti_sandi" });
     const simpan = ambilSimpanan();
     if (simpan && simpan.siapa !== s.saya.nama) simpanLokal(null);
     let pilihan = s.mapel[0]?.id ?? "";
@@ -152,7 +154,7 @@ export default function Aplikasi() {
     return () => clearTimeout(t);
   }, [pesan]);
 
-  const tingkat = layar.n === "admin" ? 0 : (["memuat", "awal", "peta"].includes(layar.n) ? 0 : 1) + (sub !== null ? 1 : 0);
+  const tingkat = layar.n === "admin" || (layar.n === "sesi" && layar.awal.sesi.jenis === "pretest") ? 0 : (["memuat", "awal", "peta"].includes(layar.n) ? 0 : 1) + (sub !== null ? 1 : 0);
   const tutup = useCallback(() => {
     setLayar((l) => (l.n === "awal" || l.n === "admin" ? l : { n: "peta" }));
     if (layar.n === "peta") setSub(null);
@@ -170,9 +172,9 @@ export default function Aplikasi() {
       galat(e);
     }
   };
-  const kerjakan = async (jenis: JenisSesi, t: Topik, s?: Sub) => {
+  const mulaiSesi = async (jenis: JenisSesi, t: Topik, s?: Sub) => {
     const nama = s?.nama ?? t.nama;
-    const lama = ambilSimpanan();
+    const lama = jenis === "pretest" ? null : ambilSimpanan();
     if (lama && kunciSesi(lama.sesi) === (jenis === "latihan" ? `latihan ${s!.id}` : `${jenis} ${t.id}`)) return setLayar({ n: "sesi", awal: lama, nama });
     try {
       const isi = { jenis, id_topik: t.id, id_submateri: s?.id };
@@ -182,6 +184,13 @@ export default function Aplikasi() {
       galat(e);
     }
   };
+  const kerjakan = async (jenis: JenisSesi, t: Topik, s?: Sub) => {
+    if (jenis === "pretest" && !t.lulus && t.submateri.some((x) => x.latihan === null)) {
+      setLoncatPretest(t);
+      return;
+    }
+    await mulaiSesi(jenis, t, s);
+  };
   const bahas = async (t: Topik) => {
     try {
       setLayar({ n: "bahas", topik: t, soal: await panggil<SoalBahas[]>(`pembahasan?topik=${t.id}`) });
@@ -189,7 +198,10 @@ export default function Aplikasi() {
       galat(e);
     }
   };
-  const simpan = useCallback((s: Simpanan) => simpanLokal({ ...s, siapa }), [siapa]);
+  const simpan = useCallback((s: Simpanan) => {
+    if (s.sesi.jenis === "pretest") return;
+    simpanLokal({ ...s, siapa });
+  }, [siapa]);
   const keluar = async () => {
     await panggil("keluar", {}).catch(() => {});
     setData(null);
@@ -218,11 +230,11 @@ export default function Aplikasi() {
   const adaLanjut = !!data?.peta[topik + 1];
   const lanjutKe = layar.n === "hasil" && layar.hitam === 2 && adaLanjut ? topik + 1 : topik;
   let sudut: Sudut = { mode: "peta", topik };
-  if (layar.n === "awal" || layar.n === "memuat") sudut = { mode: "awal", gulir };
+  if (layar.n === "awal" || layar.n === "memuat" || layar.n === "ganti_sandi") sudut = { mode: "awal", gulir };
   else if (layar.n === "sesi" || layar.n === "bahas" || (layar.n === "hasil" && !(layar.sesi.jenis === "pretest" && layar.hasil.lulus))) sudut = { mode: "putih", topik };
   else if (layar.n === "hasil") sudut = layar.hitam ? { mode: "peta", topik: lanjutKe } : { mode: "puncak", topik };
   else if (sub !== null) sudut = { mode: "sub", topik, sub };
-  const bergeser = (layar.n !== "awal" && layar.n !== "memuat" && sudut.mode !== "puncak");
+  const bergeser = (layar.n !== "awal" && layar.n !== "memuat" && layar.n !== "ganti_sandi" && sudut.mode !== "puncak");
   const geser = !bergeser ? { x: 0, y: 0 } : tegak ? { x: 0, y: sub === null ? 0.17 : 0.3 } : { x: -0.2, y: sub === null ? -0.35 : -0.06 };
   const aksi = { pilihTopik, pilihSub: setSub, buka, kerjakan, bahas };
   const t = data?.peta[topik];
@@ -245,15 +257,26 @@ export default function Aplikasi() {
       </Panggung>
 
       {layar.n === "awal" && <Awal contoh={!!saya?.contoh} onMasuk={muat} />}
+      {layar.n === "ganti_sandi" && <GantiSandiPertama nama={siapa} onSelesai={muat} onKeluar={keluar} />}
       {diPeta && (
         <>
-          <Atas saya={saya!} mapel={mapel} data={data} malam={malam} gantiMapel={gantiMapel} gantiTema={gantiTema} keluar={keluar} bukaKelas={() => setLayar({ n: "kelas" })} />
+          <Atas saya={saya!} mapel={mapel} data={data} malam={malam} gantiMapel={gantiMapel} gantiTema={gantiTema} keluar={keluar} bukaKelas={() => setLayar({ n: "kelas" })} bukaProfil={() => setLayar({ n: "profil" })} />
           <div className="naik fixed inset-x-0 bottom-0 z-20 md:inset-x-auto md:right-8 md:bottom-8" style={{ animationDelay: "0.3s" }}>
             <PanelPeta data={data} topik={topik} sub={sub} tersimpan={tersimpan} aksi={aksi} />
           </div>
         </>
       )}
       {layar.n === "kelas" && <GambarKelas onTutup={tutup} />}
+      {layar.n === "profil" && saya?.saya && (
+        <ModalProfilSiswa
+          saya={saya.saya}
+          onTutup={tutup}
+          onSelesai={() => {
+            tutup();
+            setPesan("Kata sandi berhasil diperbarui.");
+          }}
+        />
+      )}
       {layar.n === "materi" && t && (
         <Materi {...layar} onTutup={tutup} onGanti={(j) => buka(layar.sub, j)} onLatihan={() => kerjakan("latihan", t, layar.sub)} />
       )}
@@ -268,6 +291,38 @@ export default function Aplikasi() {
           onUlang={() => kerjakan(layar.sesi.jenis, layar.topik, layar.topik.submateri.find((s) => s.id === layar.sesi.id_submateri))} />
       )}
       {layar.n === "bahas" && <LayarBahas nama={layar.topik.nama} soal={layar.soal} lulus={data?.peta.find((x) => x.id === layar.topik.id)?.lulus ?? false} onTutup={tutup} onUlang={() => kerjakan("pretest", layar.topik)} />}
+      {loncatPretest && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi loncat ke pre-test"
+          className="naik fixed inset-0 z-40 grid place-items-end bg-tinta/40 backdrop-blur-[2px] md:place-items-center"
+          onClick={(e) => e.target === e.currentTarget && setLoncatPretest(null)}
+        >
+          <div className="lembar w-full pt-5 pr-5 pb-7 md:w-[30rem] md:rounded-md md:border-[1.5px] md:border-tinta md:p-8 md:pl-12">
+            <h2 className="judul-kecil text-[24px]">Loncat ke Pre-test?</h2>
+            <p className="mt-2 text-[16px]">
+              Kamu yakin ingin loncat ke pre-test untuk membuka topik selanjutnya?
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button type="button" className="tombol" onClick={() => setLoncatPretest(null)}>
+                Batal
+              </button>
+              <button
+                type="button"
+                className="tombol !bg-tinta !text-kertas hover:opacity-90"
+                onClick={() => {
+                  const target = loncatPretest;
+                  setLoncatPretest(null);
+                  void mulaiSesi("pretest", target);
+                }}
+              >
+                Ya, Kerjakan Pre-test
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {pesan && <p role="alert" className="naik fixed inset-x-4 top-4 z-50 mx-auto max-w-md bg-tinta px-4 py-3 font-medium text-kertas">{pesan}</p>}
     </>
   );
@@ -280,9 +335,10 @@ function awalMinggu() {
   return d.toISOString().slice(0, 10);
 }
 
-type PropsAtas = { saya: Saya; mapel: string; data: Peta; malam: boolean; gantiMapel: (id: string) => void; gantiTema: () => void; keluar: () => void; bukaKelas: () => void };
-function Atas({ saya, mapel, data, malam, gantiMapel, gantiTema, keluar, bukaKelas }: PropsAtas) {
-  const minggu = data.hariBelajar.filter((h) => h >= awalMinggu()).length;
+type PropsAtas = { saya: Saya; mapel: string; data: Peta; malam: boolean; gantiMapel: (id: string) => void; gantiTema: () => void; keluar: () => void; bukaKelas: () => void; bukaProfil: () => void };
+function Atas({ saya, mapel, data, malam, gantiMapel, gantiTema, keluar, bukaKelas, bukaProfil }: PropsAtas) {
+  const alumni = saya.saya?.status_akun === "lulus" || data.readOnly;
+  const streak = data.streak ?? 0;
   const tombol = "grid size-11 place-items-center rounded-md hover:bg-isian";
   return (
     <header className="fixed inset-x-0 top-0 z-20 flex items-center gap-1 px-3 py-2 md:px-8 md:py-5">
@@ -295,13 +351,195 @@ function Atas({ saya, mapel, data, malam, gantiMapel, gantiTema, keluar, bukaKel
         ))}
       </nav>
       <div className="ml-auto flex items-center bg-kertas">
-      <button type="button" onClick={bukaKelas} className="flex min-h-11 items-center gap-2 rounded-md px-2 text-[15px] font-semibold hover:bg-isian md:px-4" aria-label={`Belajar ${minggu} dari ${data.target} hari minggu ini. Buka gambar kelas`}>
-        <span className="flex gap-1" aria-hidden>{Array.from({ length: data.target }, (_, i) => <span key={i} className={`size-3.5 rounded-full border-2 border-tinta ${i < minggu ? "bg-tinta" : "bg-kertas"}`} />)}</span>
-        <span className="hidden md:inline">{saya.saya?.kelas}</span>
-      </button>
+      {alumni ? (
+        <span className="flex min-h-11 items-center px-3 text-[14px] font-semibold text-lirih">{saya.saya?.kelas || "Alumni"} (Read-only)</span>
+      ) : (
+        <button
+          type="button"
+          onClick={bukaKelas}
+          className="flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-[15px] font-bold hover:bg-isian md:px-3.5"
+          aria-label={`Streak belajar ${streak} hari berturut-turut`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width={20}
+            height={20}
+            aria-hidden
+            className={streak > 0 ? "fill-orange-500 stroke-orange-600 dark:fill-orange-400 dark:stroke-orange-400" : "fill-none stroke-lirih"}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 2c.5 3.5-2 5.5-2 8 0 1.5 1 2.5 2 2.5s2-1 2-2.5c0-.9-.3-1.8-.8-2.6 2.3 1.4 3.8 3.9 3.8 6.6a5 5 0 01-10 0c0-3.2 2-6.2 5-12z" />
+          </svg>
+          <span className="tabular-nums">{streak}</span>
+          {saya.saya?.kelas && <span className="hidden font-semibold text-lirih md:inline">· {saya.saya.kelas}</span>}
+        </button>
+      )}
       <button type="button" onClick={gantiTema} className={tombol} aria-label={malam ? "Pakai tampilan siang" : "Pakai tampilan malam"}><Ikon nama={malam ? "siang" : "malam"} /></button>
+      <button type="button" onClick={bukaProfil} className={tombol} aria-label="Profil dan ganti kata sandi"><Ikon nama="profil" /></button>
       <button type="button" onClick={keluar} className={tombol} aria-label="Keluar"><Ikon nama="keluar" /></button>
       </div>
     </header>
+  );
+}
+
+function GantiSandiPertama({ nama, onSelesai, onKeluar }: { nama: string; onSelesai: () => Promise<void>; onKeluar: () => void }) {
+  const [sandi, setSandi] = useState("");
+  const [konfirmasi, setKonfirmasi] = useState("");
+  const [galat, setGalat] = useState("");
+  const [sibuk, setSibuk] = useState(false);
+
+  async function simpan(e: React.FormEvent) {
+    e.preventDefault();
+    setGalat("");
+    if (sandi.trim().length < 6) return setGalat("Kata sandi baru minimal 6 huruf atau angka.");
+    if (sandi.trim() !== konfirmasi.trim()) return setGalat("Ulangi kata sandi baru tidak cocok.");
+    setSibuk(true);
+    try {
+      await panggil("sandi", { sandi: sandi.trim(), konfirmasi: konfirmasi.trim() });
+      await onSelesai();
+    } catch (err) {
+      setGalat((err as Error).message);
+    }
+    setSibuk(false);
+  }
+
+  return (
+    <div className="naik fixed inset-0 z-30 grid place-items-end md:place-items-center">
+      <form onSubmit={simpan} className="lembar w-full pt-6 pr-6 pb-8 md:w-[32rem] md:rounded-md md:border-[1.5px] md:border-tinta md:p-9 md:pl-14">
+        <h1 className="judul text-[30px] md:text-[36px]">Buat Kata Sandi Baru</h1>
+        <p className="mt-2 text-[15px] text-lirih">
+          Halo <b>{nama}</b>. Karena ini login pertamamu, buat kata sandi baru pribadi sebelum membuka peta belajar.
+        </p>
+        <div className="mt-5 space-y-3">
+          <label className="block text-[15px] font-semibold">
+            Kata sandi baru
+            <input
+              className="isian mt-1 font-normal"
+              type="password"
+              autoComplete="new-password"
+              value={sandi}
+              onChange={(e) => setSandi(e.target.value)}
+              placeholder="Minimal 6 huruf atau angka"
+            />
+          </label>
+          <label className="block text-[15px] font-semibold">
+            Ulangi kata sandi baru
+            <input
+              className="isian mt-1 font-normal"
+              type="password"
+              autoComplete="new-password"
+              value={konfirmasi}
+              onChange={(e) => setKonfirmasi(e.target.value)}
+              placeholder="Ketik ulang kata sandi baru"
+            />
+          </label>
+        </div>
+        {galat && <p role="alert" className="mt-4 bg-stabilo px-4 py-2 font-semibold">{galat}</p>}
+        <div className="mt-6 flex items-center justify-between gap-4">
+          <button type="button" className="tombol" onClick={onKeluar}>Keluar</button>
+          <button type="submit" className="tombol !bg-tinta !text-kertas hover:opacity-90" disabled={sibuk}>
+            {sibuk ? "Menyimpan…" : "Simpan & Lanjut"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function ModalProfilSiswa({
+  saya,
+  onTutup,
+  onSelesai,
+}: {
+  saya: NonNullable<Saya["saya"]>;
+  onTutup: () => void;
+  onSelesai: () => void;
+}) {
+  const [sandiLama, setSandiLama] = useState("");
+  const [sandi, setSandi] = useState("");
+  const [konfirmasi, setKonfirmasi] = useState("");
+  const [galat, setGalat] = useState("");
+  const [sibuk, setSibuk] = useState(false);
+
+  async function simpan(e: React.FormEvent) {
+    e.preventDefault();
+    setGalat("");
+    if (!sandiLama) return setGalat("Masukkan kata sandi saat ini.");
+    if (sandi.trim().length < 6) return setGalat("Kata sandi baru minimal 6 huruf atau angka.");
+    if (sandi.trim() !== konfirmasi.trim()) return setGalat("Ulangi kata sandi baru tidak cocok.");
+    setSibuk(true);
+    try {
+      await panggil("sandi", { sandiLama, sandi: sandi.trim(), konfirmasi: konfirmasi.trim() });
+      onSelesai();
+    } catch (err) {
+      setGalat((err as Error).message);
+    }
+    setSibuk(false);
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Profil siswa dan ganti kata sandi"
+      className="naik fixed inset-0 z-40 grid place-items-end bg-tinta/40 backdrop-blur-[2px] md:place-items-center"
+      onClick={(e) => e.target === e.currentTarget && onTutup()}
+    >
+      <form onSubmit={simpan} className="lembar w-full pt-5 pr-5 pb-7 md:w-[32rem] md:rounded-md md:border-[1.5px] md:border-tinta md:p-8 md:pl-12">
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="judul-kecil text-[26px]">{saya.nama}</h2>
+            <p className="text-[14px] text-lirih">{saya.kelas || "Siswa"} · Ganti kata sandi pribadi</p>
+          </div>
+          <button type="button" onClick={onTutup} className="-mt-2 -mr-2 grid size-11 place-items-center rounded-md hover:bg-isian" aria-label="Tutup">
+            <Ikon nama="tutup" />
+          </button>
+        </div>
+        <div className="space-y-3">
+          <label className="block text-[15px] font-semibold">
+            Kata sandi saat ini
+            <input
+              className="isian mt-1 font-normal"
+              type="password"
+              autoComplete="current-password"
+              value={sandiLama}
+              onChange={(e) => setSandiLama(e.target.value)}
+              placeholder="Masukkan kata sandi saat ini"
+            />
+          </label>
+          <label className="block text-[15px] font-semibold">
+            Kata sandi baru
+            <input
+              className="isian mt-1 font-normal"
+              type="password"
+              autoComplete="new-password"
+              value={sandi}
+              onChange={(e) => setSandi(e.target.value)}
+              placeholder="Minimal 6 huruf atau angka"
+            />
+          </label>
+          <label className="block text-[15px] font-semibold">
+            Ulangi kata sandi baru
+            <input
+              className="isian mt-1 font-normal"
+              type="password"
+              autoComplete="new-password"
+              value={konfirmasi}
+              onChange={(e) => setKonfirmasi(e.target.value)}
+              placeholder="Ketik ulang kata sandi baru"
+            />
+          </label>
+        </div>
+        {galat && <p role="alert" className="mt-4 bg-stabilo px-4 py-2 font-semibold">{galat}</p>}
+        <div className="mt-6 flex items-center justify-end gap-3">
+          <button type="button" className="tombol" onClick={onTutup}>Batal</button>
+          <button type="submit" className="tombol !bg-tinta !text-kertas hover:opacity-90" disabled={sibuk}>
+            {sibuk ? "Menyimpan…" : "Simpan sandi"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }

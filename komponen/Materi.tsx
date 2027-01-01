@@ -29,9 +29,9 @@ export default function Materi({ sub, jenis, tautan, onGanti, onLatihan, onTutup
             className={jenis === "video" ? "aspect-video max-h-full w-full max-w-6xl bg-black" : "h-full w-full"} />
         )}
       </div>
-      <footer className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t-[1.5px] border-tinta px-4 py-3 md:px-8">
-        <button type="button" className="tautan" disabled={!adaLain} onClick={() => onGanti(lain)}>{adaLain ? (lain === "video" ? "Tonton videonya" : "Baca ebooknya") : `Belum ada ${lain}`}</button>
-        <button type="button" className="tombol ml-auto" onClick={onLatihan}><Ikon nama="tulis" ukuran={18} /> Latihan 5 soal</button>
+      <footer className="flex flex-wrap items-center gap-3 border-t-[1.5px] border-tinta px-4 py-3 md:px-8">
+        <button type="button" className="tombol" disabled={!adaLain} onClick={() => onGanti(lain)}>{adaLain ? (lain === "video" ? "Tonton videonya" : "Baca ebooknya") : `Belum ada ${lain}`}</button>
+        <button type="button" className="tombol ml-auto !bg-tinta !text-kertas hover:opacity-90" onClick={onLatihan}><Ikon nama="tulis" ukuran={18} /> Latihan 5 soal</button>
       </footer>
     </section>
   );

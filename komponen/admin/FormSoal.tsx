@@ -16,7 +16,7 @@ const SISIP = [["x²", "^2"], ["x₁⁄₂", "$\\frac{1}{2}$"], ["√", "$\\sqrt
 const BUNGKUS = [["Tebal", "**"], ["Miring", "*"], ["Garis bawah", "__"]];
 const DRAF = "draf-soal";
 
-type Props = Umum & { wadah: Wadah; lama?: Isi["soal"][number]; pemeriksa: string; setPemeriksa: (n: string) => void };
+type Props = Umum & { wadah: Wadah; lama?: Isi["soal"][number]; pemeriksa?: string; setPemeriksa?: (n: string) => void };
 
 function dariBaris(s: Isi["soal"][number]): Soal {
   const opsi = [s.opsi_a, s.opsi_b, s.opsi_c, s.opsi_d, s.opsi_e];
@@ -27,7 +27,7 @@ const tampil = (s: Soal): SoalTampil => ({
   opsi: s.opsi.map((teks, i) => ({ kode: HURUF[i], teks: teks || "…" })),
 });
 
-export default function FormSoal({ isi, muat, tutup, setPesan, wadah, lama, pemeriksa, setPemeriksa }: Props) {
+export default function FormSoal({ isi, muat, tutup, setPesan, wadah, lama }: Props) {
   const sub = isi.submateri.filter((s) => s.id_topik === wadah.id_topik);
   const [s, setS] = useState<Soal>(() => {
     if (lama) return dariBaris(lama);
@@ -92,12 +92,11 @@ export default function FormSoal({ isi, muat, tutup, setPesan, wadah, lama, peme
   async function simpan(lanjut: boolean) {
     const m = periksaSoal(s);
     if (!idSub) m.unshift("Submaterinya belum dipilih");
-    if (!pemeriksa.trim()) m.push("Nama pemeriksanya kosong");
     setMasalah(m);
     if (m.length) return;
     setSibuk(true);
     try {
-      await panggil("admin/soal", { ...wadah, id_submateri: idSub, soal: s, id_soal: lama?.id_soal, diperiksa_oleh: pemeriksa });
+      await panggil("admin/soal", { ...wadah, id_submateri: idSub, soal: s, id_soal: lama?.id_soal });
       try {
         localStorage.removeItem(DRAF);
       } catch {}
@@ -163,9 +162,9 @@ export default function FormSoal({ isi, muat, tutup, setPesan, wadah, lama, peme
             </label>
           )}
           {(!bacaan || !gambar) && (
-            <div className="-mt-4 flex gap-6">
-              {!bacaan && <button type="button" className="tautan" onClick={() => setBacaan(true)}><Ikon nama="tambah" ukuran={18} /> Bacaan</button>}
-              {!gambar && <button type="button" className="tautan" onClick={() => setGambar(true)}><Ikon nama="tambah" ukuran={18} /> Gambar</button>}
+            <div className="-mt-2 flex flex-wrap gap-3">
+              {!bacaan && <button type="button" className="tombol !min-h-10 text-[15px]" onClick={() => setBacaan(true)}><Ikon nama="tambah" ukuran={18} /> Bacaan</button>}
+              {!gambar && <button type="button" className="tombol !min-h-10 text-[15px]" onClick={() => setGambar(true)}><Ikon nama="tambah" ukuran={18} /> Gambar</button>}
             </div>
           )}
           <fieldset className="min-w-0">
@@ -192,23 +191,20 @@ export default function FormSoal({ isi, muat, tutup, setPesan, wadah, lama, peme
               ))}
             </ol>
             {s.bentuk === "kategori" && (
-              <div className="flex gap-6">
-                {s.opsi.length < 5 && <button type="button" className="tautan" onClick={() => ubah({ opsi: [...s.opsi, ""] })}><Ikon nama="tambah" ukuran={18} /> Pernyataan</button>}
-                {s.opsi.length > 3 && <button type="button" className="tautan" onClick={() => ubah({ opsi: s.opsi.slice(0, -1), kunci: kunci.slice(0, s.opsi.length - 1).join() })}>Hapus yang terakhir</button>}
+              <div className="mt-3 flex flex-wrap gap-3">
+                {s.opsi.length < 5 && <button type="button" className="tombol !min-h-10 text-[15px]" onClick={() => ubah({ opsi: [...s.opsi, ""] })}><Ikon nama="tambah" ukuran={18} /> Pernyataan</button>}
+                {s.opsi.length > 3 && <button type="button" className="tombol !min-h-10 text-[15px]" onClick={() => ubah({ opsi: s.opsi.slice(0, -1), kunci: kunci.slice(0, s.opsi.length - 1).join() })}>Hapus yang terakhir</button>}
               </div>
             )}
           </fieldset>
           <label className="font-semibold">Pembahasan
             <textarea className="isian mt-1 font-normal" rows={3} value={s.pembahasan} data-kolom="pembahasan" onChange={(e) => ubah({ pembahasan: e.target.value })} placeholder="Cara menemukan jawabannya, dengan kalimat pendek" />
           </label>
-          <label className="font-semibold">Diperiksa oleh
-            <input className="isian mt-1 font-normal" value={pemeriksa} onChange={(e) => (setPemeriksa(e.target.value), setMasalah([]))} placeholder="Nama guru atau teman yang mengecek kuncinya" />
-          </label>
         </div>
-        {masalah.length > 0 && <div role="alert" className="mt-6 bg-stabilo px-4 py-3"><p className="font-semibold">Belum bisa disimpan:</p><ul className="mt-1 list-disc pl-5 text-[16px]">{masalah.map((m) => <li key={m}>{m}</li>)}</ul></div>}
+        {masalah.length > 0 && <div role="alert" className="mt-6 rounded-md border-[1.5px] border-red-600 bg-red-50/70 px-4 py-3 text-red-700 dark:border-red-400 dark:bg-red-950/30 dark:text-red-300"><p className="font-semibold">Wajib diisi / diperbaiki:</p><ul className="mt-1 list-disc pl-5 text-[15px]">{masalah.map((m) => <li key={m}>{m}</li>)}</ul></div>}
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 border-t-[1.5px] border-tinta pt-5">
-          <div className="w-full max-w-80"><button type="button" className="pensil" disabled={sibuk} onClick={() => simpan(masihKurang)}>{sibuk ? "Menyimpan…" : masihKurang ? `Simpan, lanjut soal ${nomor + 1}` : "Simpan soal"}</button></div>
-          {masihKurang && <button type="button" className="tautan" disabled={sibuk} onClick={() => simpan(false)}>Simpan dan selesai</button>}
+          <button type="button" className="tombol !bg-tinta !text-kertas hover:opacity-90" disabled={sibuk} onClick={() => simpan(masihKurang)}>{sibuk ? "Menyimpan…" : masihKurang ? `Simpan, lanjut soal ${nomor + 1}` : "Simpan soal"}</button>
+          {masihKurang && <button type="button" className="tombol" disabled={sibuk} onClick={() => simpan(false)}>Simpan dan selesai</button>}
         </div>
       </section>
       <aside className="sticky top-[84px] hidden md:block">

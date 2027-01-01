@@ -9,7 +9,13 @@ export async function POST(req: Request) {
   const p = await pengguna();
   if (!p) return tolak("Silakan masuk dulu.", 401);
   const { jenis, id_topik, id_submateri = "" } = await req.json();
-  const [atur, topik, submateri, soal, sesi] = await baca("PENGATURAN", "TOPIK", "SUBMATERI", "SOAL", "SESI");
+  const [atur, akun, topik, submateri, soal, sesi] = await baca("PENGATURAN", "AKUN", "TOPIK", "SUBMATERI", "SOAL", "SESI");
+  const aAkun = akun.find((x) => x.id_akun === p.id_akun);
+  if (!aAkun || (aAkun.status_akun || (aAkun.aktif === "tidak" ? "nonaktif" : "aktif")) === "nonaktif") {
+    return tolak("Akses akun Anda telah dihentikan.", 403);
+  }
+  const isAlumni = (aAkun.status_akun || p.status_akun) === "lulus";
+  if (isAlumni && jenis !== "latihan") return tolak("Mode alumni hanya dapat mengerjakan latihan mandiri.", 403);
   const a = angka(atur);
   const milikku = sesi.filter((s) => s.id_akun === p.id_akun);
 
@@ -24,8 +30,16 @@ export async function POST(req: Request) {
   let paket = 0;
   let pilih: Baris[];
   if (jenis === "pretest") {
-    paket = paketUntuk(p.no_absen, percobaan_ke);
-    pilih = kandidat.filter((s) => s.jenis === "pretest" && Number(s.paket) === paket);
+    paket = 1;
+    let pool = kandidat.filter((s) => s.jenis === "pretest" && (Number(s.paket) === 1 || !s.paket));
+    if (!pool.length) {
+      const tersedia = [...new Set(kandidat.filter((s) => s.jenis === "pretest").map((s) => Number(s.paket) || 1))].sort((x, y) => x - y);
+      if (tersedia.length) {
+        paket = tersedia[(Math.max(1, p.no_absen) + percobaan_ke - 2) % tersedia.length];
+        pool = kandidat.filter((s) => s.jenis === "pretest" && Number(s.paket) === paket);
+      }
+    }
+    pilih = acak(pool).slice(0, a.soal_pretest);
   } else if (jenis === "latihan") {
     pilih = acak(kandidat.filter((s) => s.jenis === "latihan" && s.id_submateri === id_submateri)).slice(0, a.soal_latihan);
   } else if (jenis === "tebalkan" && st.lulus) {

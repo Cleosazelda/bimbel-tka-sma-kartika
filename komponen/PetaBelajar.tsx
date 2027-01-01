@@ -35,7 +35,13 @@ export function BulatanGunung({ data, topik, sub, aksi }: Props) {
           })}
           {sub === null && (
             <Titik topik={topik} sub="puncak">
-              <button type="button" onClick={() => aksi.pilihSub(null)} aria-label={`Pre-test ${t.nama}${t.lulus ? ", sudah lulus" : ""}`} className="tombol !min-h-11 !px-3 whitespace-nowrap" style={{ marginTop: -46 }}>
+              <button
+                type="button"
+                onClick={() => (!t.lulus && !data.readOnly ? aksi.kerjakan("pretest", t) : aksi.pilihSub(null))}
+                aria-label={`Pre-test ${t.nama}${t.lulus ? ", sudah lulus" : ""}`}
+                className={`tombol !min-h-11 !px-3 whitespace-nowrap ${data.langkah?.jenis === "pretest" && data.langkah.id === t.id ? "!bg-kuning !text-[#1f2226]" : ""}`}
+                style={{ marginTop: -46 }}
+              >
                 {t.lulus ? <Ikon nama="cek" ukuran={18} /> : <Ikon nama="tulis" ukuran={18} />} {t.lulus ? "Lulus" : "Pre-test"}
               </button>
             </Titik>
@@ -64,7 +70,7 @@ export default function PanelPeta({ data, topik, sub, tersimpan, aksi }: Props &
     <aside className="lembar max-h-[56svh] overflow-y-auto pt-5 pr-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:max-h-[calc(100svh-8rem)] md:w-[25rem] md:pt-7 md:pr-7 md:pb-7" key={`${topik}-${sub}`}>
       <div className="muncul flex flex-col gap-4">
         {s && t ? (
-          <PanelSub t={t} s={s} huruf={HURUF[sub!]} aksi={aksi} lemah={data.langkah?.id === s.id} />
+          <PanelSub t={t} s={s} sub={sub!} huruf={HURUF[sub!]} aksi={aksi} readOnly={!!data.readOnly} />
         ) : (
           <>
             <nav aria-label="Pindah topik" className="-mt-1 -mb-2 flex items-center justify-between text-[15px] font-semibold">
@@ -74,6 +80,7 @@ export default function PanelPeta({ data, topik, sub, tersimpan, aksi }: Props &
                 <button type="button" className="grid size-11 place-items-center disabled:opacity-25" disabled={topik >= jumlah - 1} onClick={() => aksi.pilihTopik(topik + 1)} aria-label="Topik berikutnya"><Ikon nama="kanan" /></button>
               </span>
             </nav>
+            {t && <h2 className="judul-kecil text-[22px]">{t.nama}</h2>}
             {!t ? (
               <p>{jumlah ? "Topik ini masih disusun. Kabutnya hilang begitu isinya siap." : "Belum ada topik untuk mapel ini. Coba mapel lain dulu."}</p>
             ) : t.terkunci ? (
@@ -91,26 +98,27 @@ export default function PanelPeta({ data, topik, sub, tersimpan, aksi }: Props &
   );
 }
 
-function PanelTopik({ t, data, aksi, tersimpan }: { t: Topik; data: Peta; aksi: Aksi; tersimpan: string | null }) {
-  const lemah = t.submateri.findIndex((s) => data.langkah?.jenis === "submateri" && data.langkah.id === s.id);
+function PanelTopik({ t, data, aksi }: { t: Topik; data: Peta; aksi: Aksi; tersimpan: string | null }) {
+  const tuju = t.submateri.findIndex((s) => data.langkah?.jenis === "submateri" && data.langkah.id === s.id);
   const lanjut = data.peta[data.peta.indexOf(t) + 1];
-  const utama = t.memudar
-    ? { teks: "Tebalkan topik ini", kecil: "5 soal, sebelum memudar lagi", tekan: () => aksi.kerjakan("tebalkan", t) }
-    : t.lulus
-      ? lanjut && !lanjut.lulus ? { teks: "Ke topik berikutnya", kecil: lanjut.nama, tekan: () => aksi.pilihTopik(data.peta.indexOf(lanjut)) } : null
-      : lemah >= 0
-        ? { teks: `Pelajari ${HURUF[lemah]}. ${t.submateri[lemah].nama}`, kecil: "Bagian yang paling banyak salah", tekan: () => aksi.pilihSub(lemah) }
-        : { teks: tersimpan === `pretest ${t.id}` ? "Lanjutkan pre-test" : t.percobaan ? "Coba pre-test lagi" : "Kerjakan pre-test", kecil: "10 soal, lulus dengan nilai 80", tekan: () => aksi.kerjakan("pretest", t) };
+  const utama = data.readOnly
+    ? null
+    : t.memudar
+      ? { teks: "Tebalkan topik ini", kecil: "5 soal, sebelum memudar lagi", tekan: () => aksi.kerjakan("tebalkan", t) }
+      : t.lulus
+        ? lanjut && !lanjut.lulus ? { teks: "Ke topik berikutnya", kecil: lanjut.nama, tekan: () => aksi.pilihTopik(data.peta.indexOf(lanjut)) } : null
+        : null;
   return (
     <>
+      {data.readOnly && <p className="bg-isian px-3 py-2 text-[14px]">Mode alumni (read-only): kamu bisa melihat riwayat nilai, pembahasan, materi, dan latihan mandiri.</p>}
       {utama && <button type="button" className="pensil" onClick={utama.tekan}><span>{utama.teks}<small>{utama.kecil}</small></span></button>}
       <div>
-        <p className="mb-1 text-[15px] text-lirih">{t.lulus ? "Sudah lulus. Materinya tetap bisa dibuka." : "Boleh dibuka dulu, boleh dilewati."}</p>
+        {t.lulus && <p className="mb-1 text-[15px] text-lirih">Sudah lulus. Materinya tetap bisa dibuka.</p>}
         <ul className="border-t-[1.5px] border-tinta">
           {t.submateri.map((s, i) => (
             <li key={s.id} className="border-b border-garis">
               <button type="button" onClick={() => aksi.pilihSub(i)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-isian">
-                <Bulat isi={HURUF[i]} terisi={pelajari(s)} className="!size-8 !text-[14px]" />
+                <Bulat isi={HURUF[i]} terisi={pelajari(s)} className={`!size-8 !text-[14px] ${i === tuju ? "!bg-kuning !text-[#1f2226]" : ""}`} />
                 <span className="flex-1 leading-tight font-semibold">{s.nama}</span>
                 {s.latihan !== null && <span className="text-[15px] text-lirih tabular-nums">Latihan {s.latihan}</span>}
                 <Ikon nama="kanan" ukuran={18} className="text-lirih" />
@@ -120,18 +128,22 @@ function PanelTopik({ t, data, aksi, tersimpan }: { t: Topik; data: Peta; aksi: 
         </ul>
       </div>
       {t.percobaan > 0 && (
-        <p className="text-[15px]">
-          Nilai pre-test terakhir <b>{t.nilaiTerakhir}</b>.{" "}
-          {t.pembahasanTerbuka ? <button type="button" className="tautan !min-h-0" onClick={() => aksi.bahas(t)}>Lihat pembahasan</button> : `Pembahasan terbuka ${t.sisaPercobaan} percobaan lagi, atau saat kamu lulus.`}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[15px]">
+          <span>Nilai pre-test terakhir <b>{t.nilaiTerakhir}</b>.</span>
+          {t.pembahasanTerbuka ? (
+            <button type="button" className="tombol !min-h-9 !px-3 text-[14px]" onClick={() => aksi.bahas(t)}>Lihat pembahasan</button>
+          ) : (
+            <span className="text-[14px] text-lirih">Pembahasan terbuka {t.sisaPercobaan} percobaan lagi, atau saat lulus.</span>
+          )}
+        </div>
       )}
-      {!t.lulus && lemah >= 0 && <button type="button" className="tautan -my-2 self-start" onClick={() => aksi.kerjakan("pretest", t)}>Langsung coba pre-test lagi</button>}
     </>
   );
 }
 
-function PanelSub({ t, s, huruf, aksi, lemah }: { t: Topik; s: Sub; huruf: string; aksi: Aksi; lemah: boolean }) {
+function PanelSub({ t, s, sub, huruf, aksi, readOnly }: { t: Topik; s: Sub; sub: number; huruf: string; aksi: Aksi; readOnly: boolean }) {
   const [tekan, setTekan] = useState("");
+  const berikutnya = t.submateri[sub + 1];
   const pilihan = [
     { id: "ebook", ikon: "buku" as const, nama: "Baca ebook", ada: s.adaEbook, sudah: s.dibaca, buka: () => aksi.buka(s, "ebook") },
     { id: "video", ikon: "putar" as const, nama: "Tonton video", ada: s.adaVideo, sudah: s.ditonton, buka: () => aksi.buka(s, "video") },
@@ -139,9 +151,33 @@ function PanelSub({ t, s, huruf, aksi, lemah }: { t: Topik; s: Sub; huruf: strin
   ];
   return (
     <>
-      <button type="button" className="tautan -mt-2 self-start" onClick={() => aksi.pilihSub(null)}><Ikon nama="kiri" ukuran={18} /> Kembali ke gunung</button>
+      <div className="-mt-1 flex items-center justify-between gap-2">
+        <button type="button" className="tombol !min-h-9 !px-3 text-[14px]" onClick={() => aksi.pilihSub(null)}><Ikon nama="kiri" ukuran={16} /> Kembali ke gunung</button>
+        <span className="flex items-center">
+          <button
+            type="button"
+            className="grid size-10 place-items-center disabled:opacity-25"
+            disabled={sub === 0}
+            onClick={() => aksi.pilihSub(sub - 1)}
+            aria-label="Submateri sebelumnya"
+          >
+            <Ikon nama="kiri" />
+          </button>
+          <button
+            type="button"
+            className="grid size-10 place-items-center"
+            onClick={() => {
+              if (berikutnya) aksi.pilihSub(sub + 1);
+              else if (!readOnly && !t.lulus) void aksi.kerjakan("pretest", t);
+              else aksi.pilihSub(null);
+            }}
+            aria-label={berikutnya ? "Submateri berikutnya" : "Ke puncak pre-test"}
+          >
+            <Ikon nama="kanan" />
+          </button>
+        </span>
+      </div>
       <h2 className="judul-kecil text-[25px]">{huruf}. {s.nama}</h2>
-      {lemah && <p className="-mt-1 w-fit bg-stabilo px-2 text-[16px]">Paling banyak salah di sini. Pilih cara belajarmu.</p>}
       <div className="flex flex-col gap-2">
         {pilihan.map((p) => (
           <button key={p.id} type="button" disabled={!p.ada || !!tekan} onClick={() => (setTekan(p.id), p.buka().finally(() => setTekan("")))}

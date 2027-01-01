@@ -5,10 +5,10 @@ export class Galat extends Error {
   }
 }
 
-export async function panggil<T>(alamat: string, isi?: unknown): Promise<T> {
+export async function panggil<T>(alamat: string, isi?: unknown, method = "POST"): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(`/api/${alamat}`, isi === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(isi) });
+    r = await fetch(`/api/${alamat}`, isi === undefined ? {} : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(isi) });
   } catch {
     throw new Galat("Internetnya terputus. Coba lagi setelah tersambung.", 0);
   }

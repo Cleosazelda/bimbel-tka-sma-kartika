@@ -24,6 +24,16 @@ export default function LayarSesi({ awal, nama, simpan, onKeluar, onSelesai }: P
 
   const s = sesi.soal[i];
   const pretest = sesi.jenis === "pretest";
+
+  useEffect(() => {
+    if (!pretest) return;
+    const tahan = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    addEventListener("beforeunload", tahan);
+    return () => removeEventListener("beforeunload", tahan);
+  }, [pretest]);
   const k = koreksi[s.id];
   const terjawab = lengkap(s, jawaban[s.id]);
   const kosong = sesi.soal.findIndex((x) => !lengkap(x, jawaban[x.id]));
@@ -59,7 +69,11 @@ export default function LayarSesi({ awal, nama, simpan, onKeluar, onSelesai }: P
             <h2 className="font-bold">{JUDUL[sesi.jenis]} <span className="tabular-nums">{i + 1}/{sesi.soal.length}</span></h2>
             <p className="truncate text-[15px] text-lirih">{nama}</p>
           </div>
-          <button type="button" onClick={onKeluar} className="flex min-h-12 items-center gap-2 px-3 text-[15px] font-semibold"><span className="hidden md:inline">Simpan dan keluar</span><Ikon nama="tutup" /></button>
+          {!pretest ? (
+            <button type="button" onClick={onKeluar} className="flex min-h-12 items-center gap-2 px-3 text-[15px] font-semibold"><span className="hidden md:inline">Simpan dan keluar</span><Ikon nama="tutup" /></button>
+          ) : (
+            <span className="px-3 text-[13px] font-semibold text-lirih">Wajib diselesaikan</span>
+          )}
         </header>
         <div className="flex min-h-0 flex-1">
           <div ref={atas} className="min-w-0 flex-1 overflow-y-auto py-5 pr-4 md:px-10 md:py-9">

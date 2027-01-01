@@ -49,17 +49,19 @@ export default function LayarHasil(p: Props) {
               ))}
             </ul>
             <button type="button" className="pensil" onClick={() => p.onPelajari(h.lemah)}>Pelajari {nama(h.lemah)?.nama}</button>
-            <div className="mt-3 flex flex-wrap items-center gap-x-6">
-              <button type="button" className="tautan" onClick={p.onUlang}>Coba lagi dengan soal lain</button>
-              {h.pembahasanTerbuka ? <button type="button" className="tautan" onClick={p.onBahas}>Lihat pembahasan</button> : <button type="button" className="tautan" onClick={p.onPeta}>Kembali ke gunung</button>}
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button type="button" className="tombol" onClick={p.onPeta}>Kembali ke gunung</button>
+              {h.pembahasanTerbuka && <button type="button" className="tombol" onClick={p.onBahas}>Lihat pembahasan</button>}
             </div>
-            {!h.pembahasanTerbuka && <p className="mt-2 text-[15px] text-lirih">{h.dihitung ? "" : "Percobaan ini terlalu cepat, jadi tidak dihitung. "}Pembahasan terbuka {h.sisaPercobaan} percobaan lagi, atau saat kamu lulus.</p>}
+            {!h.pembahasanTerbuka && <p className="mt-3 text-[15px] text-lirih">{h.dihitung ? "" : "Percobaan ini terlalu cepat, jadi tidak dihitung. "}Pembahasan terbuka {h.sisaPercobaan} percobaan lagi, atau saat kamu lulus.</p>}
           </>
         ) : (
           <>
             <p className="my-5 text-[18px]">{h.jumlah_benar} dari {h.jumlah_soal} benar. {jenis === "latihan" ? "Nilai latihan tidak mengunci apa pun." : h.lulus ? "Gunungnya kembali tebal, dan lebih lama memudar lagi." : "Belum 80, jadi besok memudar lagi."}</p>
-            <button type="button" className="pensil" onClick={p.onPeta}>Kembali ke gunung</button>
-            {jenis === "latihan" && <button type="button" className="tautan mt-3" onClick={p.onUlang}>Latihan lagi</button>}
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" className="tombol !bg-tinta !text-kertas hover:opacity-90" onClick={p.onPeta}>Kembali ke gunung</button>
+              {jenis === "latihan" && <button type="button" className="tombol" onClick={p.onUlang}>Latihan lagi</button>}
+            </div>
           </>
         )}
       </div>
@@ -101,13 +103,15 @@ function Lulus({ hasil: h, topik, berikutnya, onHitam, onPeta, onBahas }: Props)
             </svg>
           </div>
           <p className="bg-kertas px-3 py-1 text-[19px] font-semibold">Gosok sampai penuh</p>
-          <button type="button" className="tautan bg-kertas px-3" onClick={() => setIsi(1)}>Isi langsung</button>
+          <button type="button" className="tombol" onClick={() => setIsi(1)}>Isi langsung</button>
         </div>
       ) : (
         <div className="naik lembar mx-0 pt-5 pr-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:m-10 md:ml-auto md:w-[25rem] md:p-8 md:pl-12" style={{ animationDelay: "1.6s" }}>
           <p className="mb-4 text-[18px]">{berikutnya ? <>Kabutnya hilang. <b>{berikutnya}</b> sudah terbuka.</> : "Semua topik yang tersedia sudah lulus."}</p>
-          <button type="button" className="pensil" onClick={onPeta}>{berikutnya ? "Ke topik berikutnya" : "Kembali ke gunung"}</button>
-          <button type="button" className="tautan mt-2" onClick={onBahas}>Lihat pembahasan <Ikon nama="kanan" ukuran={18} /></button>
+          <div className="flex flex-col gap-3">
+            <button type="button" className="pensil" onClick={onPeta}>{berikutnya ? "Ke topik berikutnya" : "Kembali ke gunung"}</button>
+            <button type="button" className="tombol w-fit" onClick={onBahas}>Lihat pembahasan <Ikon nama="kanan" ukuran={18} /></button>
+          </div>
         </div>
       )}
     </section>

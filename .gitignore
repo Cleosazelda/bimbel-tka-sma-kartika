@@ -43,3 +43,10 @@ next-env.d.ts
 
 # kunci akun layanan Google
 bimbel-tka-*.json
+*.xlsx
+*.docx
+~$*
+
+*.xlsx
+*.docx
+~$*

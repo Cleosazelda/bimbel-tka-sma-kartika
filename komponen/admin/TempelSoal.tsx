@@ -32,9 +32,9 @@ C. 10 habis dibagi 5
 Kunci: Benar, Salah, Benar
 Pembahasan: 2 + 2 = 4, jadi pernyataan kedua salah.`;
 
-type Props = Umum & { wadah: Wadah; pemeriksa: string; setPemeriksa: (n: string) => void };
+type Props = Umum & { wadah: Wadah; pemeriksa?: string; setPemeriksa?: (n: string) => void };
 
-export default function TempelSoal({ isi, muat, tutup, setPesan, wadah, pemeriksa, setPemeriksa }: Props) {
+export default function TempelSoal({ isi, muat, tutup, setPesan, wadah }: Props) {
   const [teks, setTeks] = useState("");
   const [galat, setGalat] = useState("");
   const [sibuk, setSibuk] = useState(false);
@@ -48,11 +48,10 @@ export default function TempelSoal({ isi, muat, tutup, setPesan, wadah, pemeriks
   const rusak = terbaca.filter((s) => s.masalah.length).length;
 
   async function simpan() {
-    if (!pemeriksa.trim()) return setGalat("Isi nama pemeriksanya.");
     setSibuk(true);
     setGalat("");
     try {
-      const r = await panggil<{ tersimpan: number }>("admin/soal", { ...wadah, teks, diperiksa_oleh: pemeriksa });
+      const r = await panggil<{ tersimpan: number }>("admin/soal", { ...wadah, teks });
       await muat();
       setPesan(`${r.tersimpan} soal tersimpan.`);
       tutup();
@@ -69,7 +68,7 @@ export default function TempelSoal({ isi, muat, tutup, setPesan, wadah, pemeriks
       <div className="grid gap-6 md:grid-cols-2">
         <div>
           <textarea className="isian min-h-[26rem] text-[16px]" value={teks} onChange={(e) => (setTeks(e.target.value), setGalat(""))} placeholder={contoh} aria-label="Soal yang ditempel" />
-          {!teks && <button type="button" className="tautan" onClick={() => setTeks(contoh)}>Coba dengan contoh ini</button>}
+          {!teks && <button type="button" className="tombol mt-3" onClick={() => setTeks(contoh)}>Coba dengan contoh ini</button>}
         </div>
         <div>
           <p className="border-b-[1.5px] border-tinta pb-2 font-semibold">{terbaca.length ? `${terbaca.length} soal terbaca${rusak ? `, ${rusak} perlu diperbaiki` : ""}` : "Hasil bacaannya muncul di sini"}</p>
@@ -87,11 +86,8 @@ export default function TempelSoal({ isi, muat, tutup, setPesan, wadah, pemeriks
           </ol>
         </div>
       </div>
-      <label className="mt-6 block max-w-md font-semibold">Diperiksa oleh
-        <input className="isian mt-1 font-normal" value={pemeriksa} onChange={(e) => (setPemeriksa(e.target.value), setGalat(""))} placeholder="Nama guru atau teman yang mengecek kuncinya" />
-      </label>
-      {galat && <p role="alert" className="mt-4 bg-stabilo px-4 py-3 font-semibold">{galat}</p>}
-      <div className="mt-6 max-w-80"><button type="button" className="pensil" disabled={sibuk || !terbaca.length || rusak > 0} onClick={simpan}>{sibuk ? "Menyimpan…" : terbaca.length ? `Simpan ${terbaca.length} soal` : "Simpan soal"}</button></div>
+      {galat && <p role="alert" className="mt-4 rounded-md border-[1.5px] border-red-600 bg-red-50/70 px-4 py-3 font-semibold text-red-700 dark:border-red-400 dark:bg-red-950/30 dark:text-red-300">{galat}</p>}
+      <div className="mt-6"><button type="button" className="tombol !bg-tinta !text-kertas hover:opacity-90" disabled={sibuk || !terbaca.length || rusak > 0} onClick={simpan}>{sibuk ? "Menyimpan…" : terbaca.length ? `Simpan ${terbaca.length} soal` : "Simpan soal"}</button></div>
     </section>
   );
 }

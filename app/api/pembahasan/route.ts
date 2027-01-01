@@ -12,11 +12,15 @@ export async function GET(req: Request) {
   const milikku = sesi.filter((s) => s.id_akun === p.id_akun);
   const st = statusTopik(milikku, idTopik, angka(atur));
   if (!st.pembahasanTerbuka) return tolak(`Pembahasan terbuka ${st.sisaPercobaan} percobaan lagi, atau begitu kamu lulus.`, 403);
-  const terakhir = milikku.filter((s) => s.id_topik === idTopik && s.jenis === "pretest").sort((x, y) => x.waktu_selesai.localeCompare(y.waktu_selesai)).at(-1)!;
+  const terakhir = milikku.filter((s) => s.id_topik === idTopik && s.jenis === "pretest").sort((x, y) => x.waktu_selesai.localeCompare(y.waktu_selesai)).at(-1);
+  if (!terakhir) return tolak("Belum ada riwayat pre-test.", 404);
   return Response.json(
-    jawaban.filter((j) => j.id_sesi === terakhir.id_sesi).map((j) => {
-      const s = soal.find((x) => x.id_soal === j.id_soal)!;
-      return { ...untukTampil(s), jawabanmu: j.jawaban, benar: j.benar === "ya", kunci: s.kunci, pembahasan: s.pembahasan };
-    }),
+    jawaban
+      .filter((j) => j.id_sesi === terakhir.id_sesi)
+      .flatMap((j) => {
+        const s = soal.find((x) => x.id_soal === j.id_soal);
+        if (!s) return [];
+        return [{ ...untukTampil(s), jawabanmu: j.jawaban, benar: j.benar === "ya", kunci: s.kunci, pembahasan: s.pembahasan }];
+      }),
   );
 }

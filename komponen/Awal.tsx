@@ -58,11 +58,11 @@ function Formulir({ contoh, onMasuk }: Props) {
     <form action={masuk} className="lembar flex w-full max-w-[26rem] flex-col gap-4 py-7 pr-6">
       <h2 className="judul text-[34px]">Masuk</h2>
       <label className="font-semibold">Username
-        <input id="username" name="username" className="isian mt-1 font-normal" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="nama.kelas" required />
+        <input id="username" name="username" className="isian mt-1 font-normal" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="isi username kamu" required />
       </label>
       <label className="font-semibold">Kata sandi
         <span className="relative mt-1 block">
-          <input name="sandi" type={lihat ? "text" : "password"} className="isian pr-24 font-normal" autoComplete="current-password" required />
+          <input name="sandi" type={lihat ? "text" : "password"} className="isian pr-24 font-normal" autoComplete="current-password" placeholder="isi password kamu" required />
           <button type="button" onClick={() => setLihat(!lihat)} className="absolute inset-y-0 right-0 px-4 text-[15px] font-semibold">{lihat ? "Tutup" : "Lihat"}</button>
         </span>
       </label>
@@ -77,7 +77,7 @@ function Formulir({ contoh, onMasuk }: Props) {
 export function JudulAwal({ gulir }: { gulir: number }) {
   return (
     <h1 className="judul naik absolute inset-x-4 top-[9svh] text-[21.5vw] md:top-[5svh] md:inset-x-10 md:text-[min(17.5vw,26svh)]" style={{ opacity: Math.max(0, 1 - gulir * 5) }}>
-      <span className="block" style={{ translate: `0 ${gulir * -60}vh` }}>Bimbel <span className="block md:pr-10 md:text-right">TKA</span></span>
+      <span className="block" style={{ translate: `0 ${gulir * -60}vh` }}>Learn <span className="block md:pr-10 md:text-right">Quest</span></span>
     </h1>
   );
 }

@@ -11,6 +11,7 @@ export async function POST(req: Request) {
   if (!p || !t || t.id_akun !== p.id_akun || !t.soal.includes(id_soal)) return tolak("Sesi tidak berlaku.", 403);
   if (t.jenis === "pretest") return tolak("Pembahasan pre-test belum terbuka.", 403);
   const [soal] = await baca("SOAL");
-  const s = soal.find((x) => x.id_soal === id_soal)!;
+  const s = soal.find((x) => x.id_soal === id_soal);
+  if (!s) return tolak("Soal tidak ditemukan.", 404);
   return Response.json({ benar: cocok(jawaban, s.kunci, bentukSoal(s)), kunci: s.kunci, pembahasan: s.pembahasan });
 }

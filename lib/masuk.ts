@@ -3,7 +3,7 @@ import "server-only";
 import { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
-export type Pengguna = { id_akun: string; peran: string; no_absen: number };
+export type Pengguna = { id_akun: string; peran: string; no_absen: number; status_akun?: string };
 
 export function hashSandi(sandi: string) {
   const garam = randomBytes(16).toString("hex");

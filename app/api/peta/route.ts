@@ -1,4 +1,4 @@
-import { angka, statusTopik, tanggalWIB } from "@/lib/aturan";
+import { angka, hitungStreak, statusTopik, tanggalWIB } from "@/lib/aturan";
 import { pengguna, tolak } from "@/lib/masuk";
 import { baca } from "@/lib/sheets";
 
@@ -6,8 +6,13 @@ export async function GET(req: Request) {
   const p = await pengguna();
   if (!p) return tolak("Silakan masuk dulu.", 401);
   const mapel = new URL(req.url).searchParams.get("mapel") ?? "MTK";
-  const [atur, topik, submateri, sesi, akses] = await baca("PENGATURAN", "TOPIK", "SUBMATERI", "SESI", "AKSES");
+  const [atur, akun, topik, submateri, sesi, akses] = await baca("PENGATURAN", "AKUN", "TOPIK", "SUBMATERI", "SESI", "AKSES");
   const a = angka(atur);
+  const aAkun = akun.find((x) => x.id_akun === p.id_akun);
+  if (!aAkun || (aAkun.status_akun || (aAkun.aktif === "tidak" ? "nonaktif" : "aktif")) === "nonaktif") {
+    return tolak("Akses akun Anda telah dihentikan.", 403);
+  }
+  const readOnly = (aAkun.status_akun || p.status_akun) === "lulus";
   const milikku = sesi.filter((s) => s.id_akun === p.id_akun);
   const bukaku = akses.filter((s) => s.id_akun === p.id_akun);
 
@@ -34,17 +39,18 @@ export async function GET(req: Request) {
             dipelajariLagi: [...latihan.map((x) => x.waktu_selesai), ...buka.map((x) => x.waktu)].some((w) => w > st.waktuTerakhir),
           };
         });
-      // Pensil kuning: menebalkan, lalu submateri terlemah, lalu pre-test.
+      // Pensil kuning: menebalkan, lalu mendaki dari submateri A -> B -> C (setelah latihan dikerjakan, berapa pun nilainya), lalu ke puncak pre-test.
       if (!terkunci && st.memudar && langkah?.jenis !== "tebalkan") langkah = { jenis: "tebalkan", id: t.id_topik };
       if (!terkunci && !st.lulus && !langkah) {
-        const lemah = sub.find((s) => s.id === st.lemah);
-        langkah = lemah && !lemah.dipelajariLagi ? { jenis: "submateri", id: lemah.id } : { jenis: "pretest", id: t.id_topik };
+        const belum = sub.find((s) => s.latihan === null);
+        langkah = belum ? { jenis: "submateri", id: belum.id } : { jenis: "pretest", id: t.id_topik };
       }
       terbuka = st.lulus;
       return { id: t.id_topik, nama: t.nama_topik, terkunci, ...st, submateri: terkunci ? [] : sub };
     });
 
-  const hari = new Set(milikku.map((s) => tanggalWIB(s.waktu_selesai)));
+  const hari = readOnly ? new Set<string>() : new Set(milikku.map((s) => tanggalWIB(s.waktu_selesai)));
+  const streak = readOnly ? 0 : hitungStreak(hari);
   const segera = urut.filter((t) => t.status !== "aktif").map((t) => t.nama_topik).slice(0, 1); // topik yang masih disusun
-  return Response.json({ peta, segera, langkah, hariBelajar: [...hari].sort().slice(-7), target: a.target_hari_mingguan });
+  return Response.json({ peta, segera, langkah, hariBelajar: [...hari].sort().slice(-7), streak, target: a.target_hari_mingguan, readOnly });
 }
